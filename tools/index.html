@@ -406,6 +406,7 @@ const Solver = (() => {
     const zones = (rules.zone || []).filter(z => has.has(z.id));
     const apart = (rules.apart || []).map(s => s.filter(x => has.has(x))).filter(s => s.length > 1);
     const lastKey = new Set((opts.avoid && opts.lastPairs || []).map(p => p.slice().sort().join('|')));
+    const notMate = (rules.notMate || []).filter(p => has.has(p[0]) && has.has(p[1]));
     let bestRes = null;
     for (let attempt = 0; attempt < 8; attempt++) {
       const seats = pickSeats(layout, n); if (!seats) return null;
@@ -419,6 +420,7 @@ const Solver = (() => {
         for (const z of zones) if (!inZone(layout, seats[pos[z.id]], z, maxRow)) hard++;
         for (const s of apart) for (let a = 0; a < s.length; a++) for (let b = a + 1; b < s.length; b++) if (near(seats[pos[s[a]]], seats[pos[s[b]]])) hard++;
         for (const t of tog) if (!mate(layout, seats[pos[t.id]], seats[pos[t.want]])) hard++;
+        for (const p of notMate) if (mate(layout, seats[pos[p[0]]], seats[pos[p[1]]])) hard++;
         for (const [a, b] of mates) {
           const x = arr[a], y = arr[b];
           if (opts.mix && gen[x] && gen[x] === gen[y]) soft += 3;
@@ -883,9 +885,10 @@ function advSheet(c) {
   const s = sheet('', { full: true, modal: true });
   const zl = z => z.zone === 'fixed' ? `${z.row}줄 ${z.col}번째` : ZONES.find(k => k[0] === z.zone)[1];
   const sec = (key, title, desc, rows) => `<div class="card"><div class="cardhead"><div><b>${title}</b><p>${desc}</p></div></div>${rows.map((h, i) => `<div class="rule"><span>${h}</span><button class="del" data-s="rm" data-k="${key}" data-i="${i}" aria-label="삭제">×</button></div>`).join('')}<div style="padding:8px 24px 14px"><button class="btn soft sm" data-s="add" data-k="${key}">추가</button></div></div>`;
-  const paint = msg => {
+  let paint = msg => {
     s.el.innerHTML = `<div class="top"><button class="iconbtn" data-s="close" aria-label="닫기" style="margin-left:-8px">${I.x}</button><h2>고급 설정 · ${esc(c.name)}</h2></div><div class="in">
     <div class="note" style="margin:0">이 기기에만 저장돼요. 뽑기 화면에는 아무 표시도 나오지 않고, 뽑을 때마다 자동으로 반영돼요.</div>
+    <div class="card pad"><label class="label" for="pr" style="font-size:17px;color:var(--text)">글로 적기</label><p style="font-size:13px;color:var(--hint);font-weight:500;margin:-4px 0 10px">한 줄에 하나씩 적어 주세요. 아래에 어떻게 이해했는지 바로 보여 줘요.</p><textarea class="field" id="pr" style="min-height:150px" placeholder="김서준, 이하은 붙으면 안 됨&#10;저번 짝: 박도윤-최서아, 정시우-강지안&#10;조하준 맨 앞줄&#10;윤서윤은 장은우나 임하린 옆에&#10;한지호 3명 모둠">${esc(c.prompt || '')}</textarea><div id="pv" style="margin-top:12px;display:grid;gap:6px"></div></div>
     ${sec('apart', '떨어뜨리기', '같은 모둠이나 붙은 자리가 되지 않아요', R.apart.map(a => a.map(nm).join(' · ')))}
     ${sec('together', '같이 두기', '후보 중 한 명과 같은 모둠, 짝이 돼요. 후보가 여럿이면 매번 바뀌어요', R.together.map(r => `${nm(r.id)} <em>후보</em> ${r.cands.map(nm).join(', ')}`))}
     ${sec('gsize', '모둠 인원', '이 학생이 들어갈 모둠의 인원이에요', R.gsize.map(r => `${nm(r.id)} <em>${r.size}명 모둠</em>`))}
@@ -893,6 +896,8 @@ function advSheet(c) {
     <button class="btn soft wide" data-s="check">조건이 잘 맞는지 점검하기</button>${msg ? `<p style="font-size:15px;font-weight:600;color:var(--sub);text-align:center">${msg}</p>` : ''}
     <button class="btn gray wide" data-s="pin">비밀번호 바꾸기</button></div>`;
   };
+  const pv = () => { const el = $('#pv', s.el); if (!el) return; el.innerHTML = parsePrompt(c, c.prompt || '').notes.map(n => `<div style="font-size:14px;font-weight:600;color:var(--${n.ok ? 'sub' : 'red'})">${n.ok ? '' : '이해하지 못했어요: '}${esc(n.msg)}</div>`).join(''); };
+  const paint0 = paint; paint = m => { paint0(m); pv(); $('#pr', s.el).addEventListener('input', e => { c.prompt = e.target.value; save(); pv(); }); };
   paint();
   s.on({
     close: s.close, rm(t) { R[t.dataset.k].splice(+t.dataset.i, 1); save(); paint(); }, pin() { pinSheet(true).then(ok => ok && toast('비밀번호를 바꿨어요')); },
@@ -910,7 +915,7 @@ function advSheet(c) {
     },
     check() {
       let gs = 0, ss = 0, seatOk = true; const N = 12, G = c.group, L = seatL(c);
-      for (let i = 0; i < N; i++) { if (Solver.solveGroups(c.students, R, { mode: G.mode, val: G.val, sizes: gSizes(c), mix: S.opts.mix, avoid: false }).hard) gs++; const r = Solver.solveSeats(c.students, L, R, { mix: S.opts.mix, avoid: false }); if (!r) seatOk = false; else if (r.hard) ss++; }
+      for (let i = 0; i < N; i++) { if (Solver.solveGroups(c.students, effRules(c), { mode: G.mode, val: G.val, sizes: gSizes(c), mix: S.opts.mix, avoid: false }).hard) gs++; const r = Solver.solveSeats(c.students, L, effRules(c), { mix: S.opts.mix, avoid: false }); if (!r) seatOk = false; else if (r.hard) ss++; }
       const p = []; p.push(gs ? `모둠 뽑기는 ${N}번 중 ${gs}번 조건을 다 못 맞췄어요.` : '모둠 뽑기는 모두 맞았어요.'); p.push(!seatOk ? '자리 수가 모자라서 자리 뽑기는 점검하지 못했어요.' : ss ? `자리 뽑기는 ${N}번 중 ${ss}번 조건을 다 못 맞췄어요.` : '자리 뽑기도 모두 맞았어요.');
       if (gs || ss) p.push('겹치는 조건을 줄이거나 모둠 인원, 교실 배치를 바꿔 보세요.'); paint(p.join('<br>'));
     }
@@ -953,7 +958,7 @@ V.home = () => {
   <div class="card"><div class="sec">도구</div>${row('draw', 'pen', 'c-orange', '화이트보드', '화면에 바로 써요')}
   ${row('qr', 'qr', 'c-gray', 'QR 만들기', '주소를 크게 띄워요')}
   ${row('cards', 'card', 'c-teal', '질문 카드', '수업 여는 가벼운 질문이에요')}</div>
-  <div class="card"><div class="sec">관리</div>${row('roster', 'list', 'c-gray', '명단', '학급과 학생을 관리해요')}</div></div></div><p style="text-align:center;color:var(--hint);font-size:13px;font-weight:500;margin-top:28px">11월 29일 밤 업데이트 · 서류 걷기, 제출 확인, 엑셀 명단, 효과음</p></div>`;
+  <div class="card"><div class="sec">관리</div>${row('roster', 'list', 'c-gray', '명단', '학급과 학생을 관리해요')}</div></div></div><p style="text-align:center;color:var(--hint);font-size:13px;font-weight:500;margin-top:28px">11월 29일 밤 업데이트 · 자리 달마다 저장, 조건 글로 적기, 서류 걷기</p></div>`;
   A = { ...base, go(t) { location.hash = t.dataset.h; }, snd() { S.opts.sound = S.opts.sound === false; save(); V.home(); SFX.pop(); } };
 };
 
@@ -1282,7 +1287,7 @@ V.groups = () => {
     copy() { copy(G.last.map((g, i) => `${i + 1}모둠: ${g.map(id => nameOf(c, id)).join(', ')}`).join('\n')); },
     async draw() {
       if (busy) return; busy = true;
-      const res = Solver.solveGroups(c.students, c.rules, { mode: G.mode, val: G.val, sizes: gSizes(c), mix: S.opts.mix, avoid: S.opts.avoid, last: G.last });
+      const res = Solver.solveGroups(c.students, effRules(c), { mode: G.mode, val: G.val, sizes: gSizes(c), mix: S.opts.mix, avoid: S.opts.avoid, last: G.last });
       G.last = res.groups; save();
       $('#gst').innerHTML = `<div class="groups">${res.groups.map((g, i) => `<div class="grp"><h3>${i + 1}모둠</h3><ul></ul></div>`).join('')}</div>`;
       if (!await countdown('groups')) return;
@@ -1293,9 +1298,83 @@ V.groups = () => {
   };
 };
 
+
+/* ---------- 조건을 글로 적기 ---------- */
+function parsePrompt(c, text) {
+  const rules = { apart: [], together: [], gsize: [], zone: [], notMate: [] }, notes = [];
+  const given = {}; c.students.forEach(s => { const g = s.name.length >= 3 ? s.name.slice(1) : null; if (g) given[g] = (given[g] || 0) + 1; });
+  const find = str => { const hit = []; c.students.forEach(s => { let i = str.indexOf(s.name); if (i < 0 && s.name.length >= 3 && given[s.name.slice(1)] === 1) i = str.indexOf(s.name.slice(1)); if (i >= 0) hit.push([i, s.id]); }); return hit.sort((a, b) => a[0] - b[0]).map(h => h[1]); };
+  const nm = ids => ids.map(id => nameOf(c, id)).join(' · ');
+  for (const raw of text.split('\n')) {
+    const line = raw.trim(); if (!line) continue; const ids = find(line);
+    if (/(저번|지난|이전|예전|했던)/.test(line) && /짝/.test(line)) {
+      const body = line.includes(':') ? line.slice(line.indexOf(':') + 1) : line, pairs = []; let flat = [];
+      body.split(/[,\/;]|\s{2,}/).forEach(ch => { const k = find(ch); if (k.length === 2) pairs.push(k); else flat = flat.concat(k); });
+      for (let i = 0; i + 1 < flat.length; i += 2) pairs.push([flat[i], flat[i + 1]]);
+      if (pairs.length) { rules.notMate.push(...pairs); notes.push({ ok: 1, msg: '다시 짝이 되지 않게: ' + pairs.map(nm).join(', ') }); } else notes.push({ ok: 0, msg: line });
+      continue;
+    }
+    const gm = line.match(/(\d)\s*(명|인)/);
+    if (gm && /(모둠|조)/.test(line) && ids.length) { ids.forEach(id => rules.gsize.push({ id, size: +gm[1] })); notes.push({ ok: 1, msg: `${gm[1]}명 모둠에 넣기: ${nm(ids)}` }); continue; }
+    if (/(떨어|안\s*붙|붙으면\s*안|붙이지|따로|멀리|분리|못\s*앉|안\s*되|안\s*됨|금지)/.test(line) && ids.length >= 2) { rules.apart.push(ids); notes.push({ ok: 1, msg: '떨어뜨리기: ' + nm(ids) }); continue; }
+    const z = /(맨\s*앞|앞\s*자리|앞\s*줄|첫\s*줄)/.test(line) ? ['front1', '맨 앞줄'] : /앞/.test(line) ? ['front2', '앞에서 두 줄 안'] : /뒤/.test(line) ? ['back1', '맨 뒷줄'] : /왼/.test(line) ? ['left', '왼쪽 끝'] : /오른/.test(line) ? ['right', '오른쪽 끝'] : null;
+    if (z && ids.length) { ids.forEach(id => rules.zone.push({ id, zone: z[0] })); notes.push({ ok: 1, msg: `${z[1]}에 앉히기: ${nm(ids)}` }); continue; }
+    if (/(같이|붙여|옆|짝|함께)/.test(line) && ids.length >= 2) { rules.together.push({ id: ids[0], cands: ids.slice(1) }); notes.push({ ok: 1, msg: `${nameOf(c, ids[0])} 옆에 ${ids.length > 2 ? '이 중 한 명' : ''}: ${nm(ids.slice(1))}` }); continue; }
+    notes.push({ ok: 0, msg: line });
+  }
+  return { rules, notes };
+}
+function effRules(c) { const p = parsePrompt(c, c.prompt || '').rules, r = c.rules; return { apart: r.apart.concat(p.apart), together: r.together.concat(p.together), gsize: r.gsize.concat(p.gsize), zone: r.zone.concat(p.zone), notMate: p.notMate }; }
+
+/* ---------- 자리 뽑기 (달마다 저장) ---------- */
+let seatRec = null;
+function seatGrid(L, cell) { let h = ''; for (let r = 0; r < L.rows; r++) { h += '<div class="srow">'; for (let c0 = 0; c0 < L.cols; c0 += L.pair ? 2 : 1) { h += `<div class="desk" style="max-width:${L.pair ? 260 : 130}px">`; for (let k = c0; k < Math.min(L.cols, c0 + (L.pair ? 2 : 1)); k++) h += cell(r * L.cols + k); h += '</div>'; } h += '</div>'; } return h; }
+V.seats = () => {
+  const c = cls(), L = seatL(c), n = c.students.length, cap = L.rows * L.cols - L.off.length, lack = n - cap; L.hist = L.hist || [];
+  const rec = L.hist.find(r => r.id === seatRec), now = new Date(), ym = `${now.getFullYear()}-${p2(now.getMonth() + 1)}`, mLabel = `${now.getMonth() + 1}월`;
+  const grid = rec ? seatGrid(rec, i => `<div class="seat ${rec.off.includes(i) ? 'off' : rec.names[i] ? 'done' : ''}">${rec.names[i] ? esc(rec.names[i]) : ''}</div>`) : seatHTML(c, L.last, 'done');
+  app.innerHTML = `<div class="wrap">${topBar('자리 뽑기')}<div class="tool"><div class="stage">
+  ${rec ? `<div class="note" style="display:flex;align-items:center;gap:12px"><span style="flex:1">${esc(rec.label)} 자리를 보고 있어요</span><button class="btn sm" data-a="closeRec">닫기</button></div>` : ''}
+  ${seatFlip ? '' : '<div class="board" id="bd">칠판</div>'}<div class="seats ${seatFlip ? 'flip' : ''}" id="seats">${grid}</div>${seatFlip ? '<div class="board" id="bd">칠판</div>' : ''}
+  <p style="text-align:center;font-size:14px;font-weight:600;color:var(--${lack > 0 && !rec ? 'red' : 'hint'})">${rec ? `${subFull(rec.ts).slice(0, 16)}에 저장` : seatEdit ? '비울 자리를 눌러 주세요' : lack > 0 ? `자리가 ${lack}개 모자라요. 줄이나 열을 늘려 주세요` : `자리 ${cap}개 · 학생 ${n}명`}</p></div>
+  <div class="side"><button class="btn wide" data-a="draw" ${lack > 0 || !n || seatEdit || rec ? 'disabled' : ''}>${L.last ? '다시 뽑기' : '자리 뽑기'}</button>
+  ${L.last && !rec ? `<button class="btn soft wide" data-a="keep">${mLabel} 자리로 저장</button>` : ''}
+  ${rec ? '' : `<div class="card pad">${step('rows', L.rows, '줄')}${step('cols', L.cols, '열')}${sw('pair', L.pair, '둘씩 짝으로 앉기')}</div>
+  <div class="card pad">${sw('mix', S.opts.mix, '남녀 짝 섞기')}${sw('avoid', S.opts.avoid, '지난 짝 피하기')}<p style="font-size:13px;color:var(--hint);font-weight:500;margin-top:6px">바로 앞 결과와 저장한 지난 달 짝을 피해요.</p></div>`}
+  <div class="card"><div class="sec">저장한 자리</div>${L.hist.map(r => `<div class="rule"><button data-a="view" data-id="${r.id}" style="flex:1;text-align:left;font-weight:${r.id === seatRec ? 800 : 600};color:var(--${r.id === seatRec ? 'blue' : 'text'})">${esc(r.label)} <em>${new Date(r.ts).getMonth() + 1}/${new Date(r.ts).getDate()} 저장</em></button><button class="del" data-a="rmRec" data-id="${r.id}" aria-label="${esc(r.label)} 삭제">×</button></div>`).join('') || '<p style="padding:6px 24px 16px;font-size:14px;color:var(--hint);font-weight:500">자리를 뽑고 저장하면 달마다 여기에 쌓여요.</p>'}</div>
+  <div class="bar">${rec ? '' : `<button class="btn gray sm" data-a="edit">${seatEdit ? '빈자리 정하기 끝' : '빈자리 정하기'}</button>`}<button class="btn gray sm" data-a="flip">칠판 위치 바꾸기</button><button class="btn gray sm" data-a="copy" ${L.last || rec ? '' : 'disabled'}>결과 복사</button></div></div></div></div>`;
+  const reset = () => { L.off = []; L.last = null; save(); V.seats(); };
+  const bd = $('#bd'); let hold = 0; if (bd) { bd.addEventListener('pointerdown', () => { hold = setTimeout(async () => { if (await pinSheet()) advSheet(c); }, 800); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bd.addEventListener(ev, () => clearTimeout(hold))); bd.addEventListener('contextmenu', e => e.preventDefault()); }
+  A = {
+    ...base,
+    rows(t) { L.rows = Math.max(1, Math.min(9, L.rows + +t.dataset.d)); reset(); }, cols(t) { L.cols = Math.max(1, Math.min(12, L.cols + +t.dataset.d)); reset(); },
+    pair() { L.pair = !L.pair; L.last = null; save(); V.seats(); }, mix() { S.opts.mix = !S.opts.mix; save(); V.seats(); }, avoid() { S.opts.avoid = !S.opts.avoid; save(); V.seats(); },
+    edit() { seatEdit = !seatEdit; V.seats(); }, flip() { seatFlip = !seatFlip; V.seats(); },
+    seat(t) { if (!seatEdit) return; const i = +t.dataset.i; L.off.includes(i) ? L.off = L.off.filter(x => x !== i) : L.off.push(i); L.last = null; save(); V.seats(); },
+    view(t) { seatRec = t.dataset.id; seatEdit = false; V.seats(); window.scrollTo(0, 0); }, closeRec() { seatRec = null; V.seats(); },
+    async rmRec(t) { const r = L.hist.find(x => x.id === t.dataset.id); if (!await confirmSheet(`${r.label} 자리를 지울까요?`, '', '지우기', true)) return; L.hist = L.hist.filter(x => x !== r); if (seatRec === r.id) seatRec = null; save(); V.seats(); },
+    async keep() {
+      const old = L.hist.find(r => r.ym === ym); if (old && !await confirmSheet(`${mLabel} 자리가 이미 있어요. 바꿀까요?`, '전에 저장한 것은 지워져요.', '바꾸기', true)) return;
+      const names = {}; for (const i in L.last) names[i] = nameOf(c, L.last[i]);
+      L.hist = L.hist.filter(r => r !== old); L.hist.unshift({ id: uid(), ym, label: `${now.getFullYear()}년 ${mLabel}`, ts: Date.now(), rows: L.rows, cols: L.cols, pair: L.pair, off: L.off.slice(), names, pairs: L.lastPairs || [] });
+      save(); V.seats(); toast(`${mLabel} 자리로 저장했어요`); SFX.pop();
+    },
+    copy() { const R = rec || L, out = []; for (let r = 0; r < R.rows; r++) { const a = []; for (let k = 0; k < R.cols; k++) { const i = r * R.cols + k; a.push(rec ? (rec.names[i] || '-') : (L.last[i] ? nameOf(c, L.last[i]) : '-')); } out.push(`${r + 1}줄: ${a.join(', ')}`); } copy((rec ? rec.label + ' 자리\n' : '') + out.join('\n')); },
+    async draw() {
+      if (busy) return; const past = (L.lastPairs || []).concat(...L.hist.slice(0, 3).map(r => r.pairs || []));
+      const res = Solver.solveSeats(c.students, L, effRules(c), { mix: S.opts.mix, avoid: S.opts.avoid, lastPairs: past });
+      if (!res) return; busy = true; L.last = res.assign; L.lastPairs = res.pairs; save();
+      $('#seats').innerHTML = seatHTML(c, res.assign, 'wait');
+      const tiles = Solver.shuffle($$('#seats .seat.wait')); tiles.forEach(t => t.textContent = '?');
+      if (!await countdown('seats')) return;
+      tiles.forEach((t, k) => later(() => { SFX.tick(); t.textContent = t.dataset.n; t.className = 'seat pop'; later(() => t.className = 'seat done', 600); }, 300 + k * 95));
+      later(() => { busy = false; V.seats(); celebrate(); }, 1000 + tiles.length * 95);
+    }
+  };
+};
 /* ---------- 라우터 ---------- */
 function render() {
-  cleanup.forEach(f => f()); cleanup = []; busy = false; seatEdit = false; clearFx();
+  cleanup.forEach(f => f()); cleanup = []; busy = false; seatEdit = false; seatRec = null; clearFx();
   const h = location.hash.slice(1); if (h !== 'roster') rosterId = null;
   (V[h] || V.home)(); window.scrollTo(0, 0);
 }
