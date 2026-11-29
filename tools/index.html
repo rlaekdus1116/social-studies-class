@@ -270,6 +270,9 @@ textarea.field{resize:vertical;min-height:140px;line-height:1.6}
 .mc{width:100%;height:40px;border-radius:10px;background:var(--fill);font-size:12px;font-weight:700;color:var(--blue);white-space:nowrap;padding:0 4px}
 .mc.on{background:var(--blue-soft)}
 .mc:active{transform:scale(.96)}
+.seg.tabs{margin-bottom:20px;background:var(--fill2);padding:4px;border-radius:14px}
+.seg.tabs button{height:42px;padding:0 22px;font-size:16px;border-radius:11px;color:var(--sub)}
+.seg.tabs button.on{color:var(--text)}
 </style>
 </head>
 <body>
@@ -932,34 +935,45 @@ Object.assign(I, {
 });
 
 V.home = () => {
-  const c = cls();
+  S.tab = S.tab || 'class'; S.tabCls = S.tabCls || {};
+  const c = cls(), hr = S.tab === 'home';
   const row = (h, ic, col, t, d) => `<button class="row" data-a="go" data-h="${h}"><span class="ic ${col}">${I[ic]}</span><span class="tx"><div class="t">${t}</div><div class="d">${d}</div></span><span class="chev">${I.chev}</span></button>`;
-  app.innerHTML = `<div class="wrap"><div class="top"><span class="sp"></span><button class="chip ${S.opts.sound === false ? '' : 'on'}" data-a="snd" aria-pressed="${S.opts.sound !== false}">효과음 ${S.opts.sound === false ? '꺼짐' : '켜짐'}</button><button class="iconbtn" data-a="full" aria-label="전체 화면" style="margin:0 -8px 0 0">${I.full}</button></div>
-  <h1 class="h1">수업 도구함</h1>
-  ${S.classes.length === 1 && c.example ? '<div class="note">지금은 예시 명단이에요. 명단에서 우리 반을 넣으면 모든 도구에 바로 쓰여요.</div>' : ''}
-  <div class="cols"><div class="card"><div class="sec">뽑기</div>
-  ${row('seats', 'seat', 'c-blue', '자리 뽑기', '교실 배치대로 자리를 정해요')}
+  const clsCard = `<div class="card"><div class="sec">${hr ? '우리 반' : '지금 학급'}</div><button class="row" data-a="cls"><span class="ic c-gray">${I.group}</span><span class="tx"><div class="t">${esc(c.name)}</div><div class="d">${c.students.length}명</div></span><span class="val">바꾸기</span></button></div>`;
+  const manage = `<div class="card"><div class="sec">관리</div>${row('roster', 'list', 'c-gray', '명단', '학급과 학생을 관리해요')}</div>`;
+  const lesson = `<div class="card"><div class="sec">뽑기</div>
   ${row('groups', 'group', 'c-green', '모둠 뽑기', '인원이나 모둠 수에 맞춰 나눠요')}
   ${row('roles', 'role', 'c-teal', '역할 뽑기', '모둠 안에서 역할을 돌아가며 맡아요')}
   ${row('picker', 'mic', 'c-orange', '발표자 뽑기', '한 명씩, 겹치지 않게 뽑아요')}
   ${row('roulette', 'wheel', 'c-purple', '룰렛', '항목을 넣고 돌려요')}
   ${row('marble', 'marble', 'c-red', '구슬 뽑기', '구슬이 도착한 순서로 정해요')}
   ${row('ladder', 'ladder', 'c-blue', '사다리 타기', '순서나 벌칙을 짝지어요')}
-  ${row('dice', 'dice', 'c-orange', '주사위 · 동전 · 번호', '간단하게 하나만 정할 때 써요')}</div>
-  <div style="display:grid;gap:16px"><div class="card"><div class="sec">지금 학급</div>
-  <button class="row" data-a="cls"><span class="ic c-gray">${I.group}</span><span class="tx"><div class="t">${esc(c.name)}</div><div class="d">${c.students.length}명</div></span><span class="val">바꾸기</span></button></div>
+  ${row('dice', 'dice', 'c-orange', '주사위 · 동전 · 번호', '간단하게 하나만 정할 때 써요')}
+  ${row('seats', 'seat', 'c-blue', '자리 뽑기', '교실 배치대로 자리를 정해요')}</div>
+  <div style="display:grid;gap:16px">${clsCard}
   <div class="card"><div class="sec">진행</div>${row('timer', 'timer', 'c-teal', '타이머', '활동 시간을 크게 보여 줘요')}
   ${row('submit', 'check', 'c-blue', '제출 확인', '과제를 누가 언제 냈는지 기록해요')}
-  ${row('docs', 'doc', 'c-orange', '서류 걷기', '담임용 · 서류별로 누가 냈는지 확인해요')}
   ${row('score', 'score', 'c-blue', '점수판', '모둠 점수를 올리고 내려요')}
-  ${row('goal', 'goal', 'c-red', '목표 온도계', '반 전체가 함께 목표를 채워요')}
-  ${row('noise', 'noise', 'c-purple', '소음 측정기', '교실 소리 크기를 보여 줘요')}
+  ${row('noise', 'noise', 'c-purple', '소음 측정기', '교실 소리를 데시벨로 보여 줘요')}
   ${row('today', 'board', 'c-green', '수업 안내판', '목표와 활동 순서를 띄워 둬요')}</div>
   <div class="card"><div class="sec">도구</div>${row('draw', 'pen', 'c-orange', '화이트보드', '화면에 바로 써요')}
   ${row('qr', 'qr', 'c-gray', 'QR 만들기', '주소를 크게 띄워요')}
-  ${row('cards', 'card', 'c-teal', '질문 카드', '수업 여는 가벼운 질문이에요')}</div>
-  <div class="card"><div class="sec">관리</div>${row('roster', 'list', 'c-gray', '명단', '학급과 학생을 관리해요')}</div></div></div><p style="text-align:center;color:var(--hint);font-size:13px;font-weight:500;margin-top:28px">11월 29일 밤 업데이트 · 자리 달마다 저장, 조건 글로 적기, 서류 걷기</p></div>`;
-  A = { ...base, go(t) { location.hash = t.dataset.h; }, snd() { S.opts.sound = S.opts.sound === false; save(); V.home(); SFX.pop(); } };
+  ${row('cards', 'card', 'c-teal', '질문 카드', '수업 여는 가벼운 질문이에요')}</div>${manage}</div>`;
+  const homeroom = `<div class="card"><div class="sec">학급 운영</div>
+  ${row('seats', 'seat', 'c-blue', '자리 뽑기', '달마다 저장하고 지난 짝은 피해요')}
+  ${row('docs', 'doc', 'c-orange', '서류 걷기', '서류별로 누가 냈는지 확인해요')}
+  ${row('goal', 'goal', 'c-red', '목표 온도계', '반 전체가 함께 목표를 채워요')}</div>
+  <div style="display:grid;gap:16px">${clsCard}
+  <div class="card"><div class="sec">조회 · 종례</div>${row('timer', 'timer', 'c-teal', '타이머', '시간을 크게 보여 줘요')}
+  ${row('noise', 'noise', 'c-purple', '소음 측정기', '교실 소리를 데시벨로 보여 줘요')}</div>${manage}</div>`;
+  app.innerHTML = `<div class="wrap"><div class="top"><span class="sp"></span><button class="chip ${S.opts.sound === false ? '' : 'on'}" data-a="snd" aria-pressed="${S.opts.sound !== false}">효과음 ${S.opts.sound === false ? '꺼짐' : '켜짐'}</button><button class="iconbtn" data-a="full" aria-label="전체 화면" style="margin:0 -8px 0 0">${I.full}</button></div>
+  <h1 class="h1" style="margin-bottom:16px">수업 도구함</h1>
+  <div class="seg tabs" role="tablist"><button role="tab" aria-selected="${!hr}" class="${hr ? '' : 'on'}" data-a="tab" data-m="class">수업용</button><button role="tab" aria-selected="${hr}" class="${hr ? 'on' : ''}" data-a="tab" data-m="home">담임용</button></div>
+  ${S.classes.length === 1 && c.example ? '<div class="note">지금은 예시 명단이에요. 명단에서 우리 반을 넣으면 모든 도구에 바로 쓰여요.</div>' : ''}
+  <div class="cols">${hr ? homeroom : lesson}</div><p style="text-align:center;color:var(--hint);font-size:13px;font-weight:500;margin-top:28px">11월 29일 밤 업데이트 · 담임용 탭, 자리 달마다 저장, 서류 걷기</p></div>`;
+  A = {
+    ...base, go(t) { location.hash = t.dataset.h; }, snd() { S.opts.sound = S.opts.sound === false; save(); V.home(); SFX.pop(); },
+    tab(t) { S.tabCls[S.tab] = S.cur; S.tab = t.dataset.m; const k = S.tabCls[S.tab]; if (k && S.classes.find(x => x.id === k)) S.cur = k; save(); V.home(); }
+  };
 };
 
 /* ---------- 점수판 ---------- */
