@@ -246,6 +246,12 @@ textarea.field{resize:vertical;min-height:140px;line-height:1.6}
 .qc.in{animation:slide .35s ease-out}
 .side,.stage{min-width:0}.rule>button:first-child{min-width:0}
 .side>*,.tool>*,.cols>*{min-width:0}.rule{min-width:0}.qrbox+p{overflow-wrap:anywhere}
+.subs{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.sb{background:var(--fill);border-radius:16px;padding:14px 8px;text-align:center;min-width:0}
+.sb b{display:block;font-size:clamp(16px,1.8vw,21px);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb small{display:block;font-size:13px;font-weight:600;color:var(--hint);font-variant-numeric:tabular-nums;margin-top:2px}
+.sb.on{background:var(--blue-soft)}.sb.on b,.sb.on small{color:var(--blue)}
+.sb:active{transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -919,7 +925,8 @@ V.home = () => {
   ${row('score', 'score', 'c-blue', '점수판', '모둠 점수를 올리고 내려요')}
   ${row('goal', 'goal', 'c-red', '목표 온도계', '반 전체가 함께 목표를 채워요')}
   ${row('noise', 'noise', 'c-purple', '소음 측정기', '교실 소리 크기를 보여 줘요')}
-  ${row('today', 'board', 'c-green', '수업 안내판', '목표와 활동 순서를 띄워 둬요')}</div>
+  ${row('today', 'board', 'c-green', '수업 안내판', '목표와 활동 순서를 띄워 둬요')}
+  ${row('submit', 'check', 'c-blue', '제출 확인', '누가 언제 냈는지 기록해요')}</div>
   <div class="card"><div class="sec">도구</div>${row('draw', 'pen', 'c-orange', '화이트보드', '화면에 바로 써요')}
   ${row('qr', 'qr', 'c-gray', 'QR 만들기', '주소를 크게 띄워요')}
   ${row('cards', 'card', 'c-teal', '질문 카드', '수업 여는 가벼운 질문이에요')}</div>
@@ -1111,6 +1118,37 @@ V.cards = () => {
   <div class="side"><div class="card pad"><label class="label" for="qi">질문 목록 (한 줄에 하나)</label><textarea class="field" id="qi" style="min-height:260px">${esc(Q.items.join('\n'))}</textarea><div class="bar" style="margin-top:10px"><button class="btn gray sm" data-a="def">처음 목록으로</button></div></div></div></div></div>`;
   $('#qi').addEventListener('change', e => { Q.items = lines(e.target.value); qcLeft = []; save(); });
   A = { ...base, def() { Q.items = QCARDS.split('\n'); qcLeft = []; save(); V.cards(); }, next() { if (!Q.items.length) return toast('질문을 넣어 주세요'); if (!qcLeft.length) qcLeft = Solver.shuffle(Q.items); qcCur = qcLeft.pop(); V.cards(); } };
+};
+
+/* ---------- 제출 확인 ---------- */
+I.check = svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 12.500l2.500 2.500 4.500-5.500"/>');
+let subFilter = 'all';
+const p2 = n => String(n).padStart(2, '0');
+const subTime = ts => { const d = new Date(ts), n = new Date(), hm = `${p2(d.getHours())}:${p2(d.getMinutes())}`; return d.toDateString() === n.toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`; };
+const subFull = ts => { const d = new Date(ts); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; };
+V.submit = () => {
+  const c = cls(); S.submit = S.submit || {}; const B = S.submit[c.id] = S.submit[c.id] || { cur: null, tasks: [] };
+  if (!B.tasks.length) { const t = { id: uid(), name: '오늘 과제', done: {} }; B.tasks.push(t); B.cur = t.id; }
+  const T = B.tasks.find(t => t.id === B.cur) || B.tasks[0]; B.cur = T.id;
+  const ok = c.students.filter(s => T.done[s.id]), no = c.students.filter(s => !T.done[s.id]);
+  const show = subFilter === 'no' ? no : subFilter === 'ok' ? ok : c.students;
+  app.innerHTML = `<div class="wrap">${topBar('제출 확인')}<div class="tool"><div class="stage"><div class="bar" style="margin-bottom:18px"><div><div style="font-size:22px;font-weight:800;letter-spacing:-.02em">${esc(T.name)}</div><div style="font-size:15px;font-weight:600;color:var(--hint)">제출 <b style="color:var(--blue)">${ok.length}</b> · 미제출 <b style="color:var(--red)">${no.length}</b></div></div><span class="sp"></span>
+  <div class="seg">${[['all', '전체'], ['no', '미제출'], ['ok', '제출']].map(([k, l]) => `<button class="${subFilter === k ? 'on' : ''}" data-a="flt" data-m="${k}">${l}</button>`).join('')}</div></div>
+  ${show.length ? `<div class="subs">${show.map(s => `<button class="sb ${T.done[s.id] ? 'on' : ''}" data-a="tap" data-id="${s.id}"><b>${esc(s.name)}</b><small>${T.done[s.id] ? subTime(T.done[s.id]) : '미제출'}</small></button>`).join('')}</div>` : `<div class="empty">${c.students.length ? '해당하는 학생이 없어요' : '명단에 학생이 없어요'}</div>`}</div>
+  <div class="side"><button class="btn wide" data-a="all" ${no.length ? '' : 'disabled'}>${no.length ? `남은 ${no.length}명 모두 제출로` : '모두 제출했어요'}</button>
+  <div class="card"><div class="sec">과제</div>${B.tasks.map(t => `<div class="rule"><button data-a="sel" data-id="${t.id}" style="flex:1;text-align:left;font-weight:${t.id === T.id ? 800 : 600};color:var(--${t.id === T.id ? 'blue' : 'text'});overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)} <em>${c.students.filter(s => t.done[s.id]).length}/${c.students.length}</em></button><button class="del" data-a="rm" data-id="${t.id}" aria-label="${esc(t.name)} 삭제">×</button></div>`).join('')}
+  <div class="bar" style="padding:8px 24px 16px;flex-wrap:nowrap"><input class="field" id="tn" placeholder="새 과제 이름" maxlength="24" style="padding:10px 14px"><button class="btn soft sm" data-a="add">추가</button></div></div>
+  <div class="bar"><button class="btn gray sm" data-a="copy">전체 결과 복사</button><button class="btn gray sm" data-a="copyNo" ${no.length ? '' : 'disabled'}>미제출자 복사</button></div></div></div></div>`;
+  const add = () => { const v = $('#tn').value.trim(); if (!v) return toast('과제 이름을 넣어 주세요'); const t = { id: uid(), name: v, done: {} }; B.tasks.unshift(t); B.cur = t.id; save(); V.submit(); };
+  $('#tn').addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+  A = {
+    ...base, add, flt(t) { subFilter = t.dataset.m; V.submit(); }, sel(t) { B.cur = t.dataset.id; save(); V.submit(); },
+    async tap(t) { const id = t.dataset.id; if (T.done[id]) { if (!await confirmSheet(`${nameOf(c, id)} 제출을 취소할까요?`, `${subFull(T.done[id])}에 제출로 기록돼 있어요.`, '취소하기', true)) return; delete T.done[id]; } else T.done[id] = Date.now(); save(); V.submit(); },
+    all() { const now = Date.now(); no.forEach(s => T.done[s.id] = now); save(); V.submit(); toast(`${no.length}명을 제출로 바꿨어요`); },
+    async rm(t) { const k = B.tasks.find(x => x.id === t.dataset.id); if (!await confirmSheet(`${k.name}을(를) 삭제할까요?`, '제출 기록도 같이 지워져요.', '삭제', true)) return; B.tasks = B.tasks.filter(x => x !== k); B.cur = null; save(); V.submit(); },
+    copy() { copy([`번호\t이름\t제출\t제출 시각`].concat(c.students.map((s, i) => `${i + 1}\t${s.name}\t${T.done[s.id] ? '제출' : '미제출'}\t${T.done[s.id] ? subFull(T.done[s.id]) : ''}`)).join('\n'), '복사했어요. 스프레드시트에 붙여 넣으면 돼요'); },
+    copyNo() { copy(no.map(s => s.name).join(', ')); }
+  };
 };
 
 /* ---------- 라우터 ---------- */
