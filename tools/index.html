@@ -157,7 +157,7 @@ textarea.field{resize:vertical;min-height:140px;line-height:1.6}
 .rank{counter-reset:r;display:grid;gap:4px;max-height:300px;overflow:auto}
 .rank li{list-style:none;counter-increment:r;font-size:15px;font-weight:600;display:flex;gap:10px}
 .rank li::before{content:counter(r);color:var(--hint);width:22px;text-align:right;font-variant-numeric:tabular-nums}
-.rank li.win{color:var(--blue)}
+.rank li.first{color:var(--blue)}
 
 /* 타이머 */
 .clock{text-align:center;padding:5vh 0 3vh}
@@ -252,6 +252,14 @@ textarea.field{resize:vertical;min-height:140px;line-height:1.6}
 .sb small{display:block;font-size:13px;font-weight:600;color:var(--hint);font-variant-numeric:tabular-nums;margin-top:2px}
 .sb.on{background:var(--blue-soft)}.sb.on b,.sb.on small{color:var(--blue)}
 .sb:active{transform:scale(.97)}
+.cd{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.62);display:grid;place-items:center}
+.cd b{font-size:46vmin;font-weight:800;color:#fff;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;animation:cdpop .72s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes cdpop{0%{transform:scale(2.2);opacity:0}35%{transform:scale(1);opacity:1}80%{opacity:1}100%{transform:scale(.8);opacity:0}}
+.cf{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}
+.sheet .win div{animation:pop .5s cubic-bezier(.2,1.5,.4,1)}
+.scale{display:flex;justify-content:space-between;max-width:720px;margin:8px auto 0;font-size:12px;font-weight:600;color:var(--hint);font-variant-numeric:tabular-nums;padding:0 0 0 0}
+.scale span:nth-child(1){margin-left:0}.scale{position:relative;height:16px}.scale span{position:absolute;transform:translateX(-50%)}
+.scale span:nth-child(1){left:0;transform:none}.scale span:nth-child(2){left:28.57%}.scale span:nth-child(3){left:57.14%}.scale span:nth-child(4){left:85.71%}
 </style>
 </head>
 <body>
@@ -326,7 +334,7 @@ const Solver = (() => {
     if (opts.avoid && opts.last) for (const g of opts.last) for (let a = 0; a < g.length; a++) for (let b = a + 1; b < g.length; b++) if (has.has(g[a]) && has.has(g[b])) lastPairs.push([g[a], g[b]]);
     let bestRes = null;
     for (let attempt = 0; attempt < 8; attempt++) {
-      const sizes = groupSizes(n, opts.mode, opts.val, gs.map(r => r.size));
+      const sizes = opts.sizes ? opts.sizes.slice() : groupSizes(n, opts.mode, opts.val, gs.map(r => r.size));
       const idx = []; sizes.forEach((s, g) => { for (let i = 0; i < s; i++) idx.push(g); });
       const tog = chooseTogether(rules, has);
       const costFn = arr => {
@@ -491,6 +499,7 @@ function numSheet(title, sub, v, min, max) {
   return new Promise(res => { let out = null; const s = sheet(`<h3>${esc(title)}</h3>${sub ? `<p class="s">${esc(sub)}</p>` : ''}<div class="body" style="text-align:center"><span class="step"><button data-s="m" aria-label="줄이기">−</button><b>${v}</b><button data-s="p" aria-label="늘리기">+</button></span></div><div class="acts"><button class="btn gray" data-s="no">취소</button><button class="btn" data-s="ok">확인</button></div>`, { onClose: () => res(out) }); const up = () => $('b', s.el).textContent = v; s.on({ no: s.close, ok() { out = v; s.close(); }, m() { v = Math.max(min, v - 1); up(); }, p() { v = Math.min(max, v + 1); up(); } }); });
 }
 function winSheet(label, names) {
+  celebrate();
   return new Promise(res => { const s = sheet(`<div class="win"><small>${esc(label)}</small>${names.map(n => `<div>${esc(n)}</div>`).join('')}</div><div class="body"></div><div class="acts"><button class="btn" data-s="ok">확인</button></div>`, { onClose: res }); s.on({ ok: s.close }); });
 }
 function classSheet() {
@@ -561,13 +570,14 @@ V.seats = () => {
     edit() { seatEdit = !seatEdit; V.seats(); }, flip() { seatFlip = !seatFlip; V.seats(); },
     seat(t) { if (!seatEdit) return; const i = +t.dataset.i; L.off.includes(i) ? L.off = L.off.filter(x => x !== i) : L.off.push(i); L.last = null; save(); V.seats(); },
     copy() { const out = []; for (let r = 0; r < L.rows; r++) { const a = []; for (let k = 0; k < L.cols; k++) { const id = L.last[r * L.cols + k]; a.push(id ? nameOf(c, id) : '-'); } out.push(`${r + 1}줄: ${a.join(', ')}`); } copy(out.join('\n')); },
-    draw() {
+    async draw() {
       if (busy) return; const res = Solver.solveSeats(c.students, L, c.rules, { mix: S.opts.mix, avoid: S.opts.avoid, lastPairs: L.lastPairs });
       if (!res) return; busy = true; L.last = res.assign; L.lastPairs = res.pairs; save();
       $('#seats').innerHTML = seatHTML(c, res.assign, 'wait');
       const tiles = Solver.shuffle($$('#seats .seat.wait')); tiles.forEach(t => t.textContent = '?');
-      tiles.forEach((t, k) => later(() => { t.textContent = t.dataset.n; t.className = 'seat pop'; later(() => t.className = 'seat done', 600); }, 300 + k * 95));
-      later(() => { busy = false; V.seats(); }, 1000 + tiles.length * 95);
+      if (!await countdown('seats')) return;
+      tiles.forEach((t, k) => later(() => { SFX.tick(); t.textContent = t.dataset.n; t.className = 'seat pop'; later(() => t.className = 'seat done', 600); }, 300 + k * 95));
+      later(() => { busy = false; V.seats(); celebrate(); }, 1000 + tiles.length * 95);
     }
   };
 };
@@ -618,8 +628,8 @@ V.picker = () => {
       if (busy) return; const p = pool();
       if (!p.length) return toast(c.students.length ? '모두 뽑았어요. 처음부터 다시를 눌러 주세요' : '명단에 학생이 없어요');
       busy = true; const win = Solver.shuffle(p).slice(0, pickCount), nm = $('#nm'); nm.className = 'name roll';
-      let t = 0; for (let i = 0; i < 24; i++) { t += 45 + i * i * .55; later(() => nm.textContent = c.students[Math.floor(Math.random() * c.students.length)].name, t); }
-      later(() => { lastPick = win.map(s => s.name); S.picked[c.id] = picked.concat(win.map(s => s.id)); save(); busy = false; V.picker(); $('#nm').classList.add('hit'); }, t + 260);
+      let t = 0; for (let i = 0; i < 24; i++) { t += 45 + i * i * .55; later(() => { SFX.tick(); nm.textContent = c.students[Math.floor(Math.random() * c.students.length)].name; }, t); }
+      later(() => { lastPick = win.map(s => s.name); S.picked[c.id] = picked.concat(win.map(s => s.id)); save(); busy = false; V.picker(); $('#nm').classList.add('hit'); celebrate(); }, t + 260);
     }
   };
 };
@@ -662,7 +672,7 @@ V.roulette = () => {
       const n = R.items.length; if (busy) return; if (n < 2) return toast('항목을 2개 이상 넣어 주세요');
       busy = true; const from = rot, to = rot + Math.PI * 2 * (6 + Math.random() * 2) + Math.random() * Math.PI * 2, t0 = performance.now(), dur = 5400;
       const tick = now => {
-        const p = Math.min(1, (now - t0) / dur); rot = from + (to - from) * (1 - Math.pow(1 - p, 4)); draw();
+        const p = Math.min(1, (now - t0) / dur); rot = from + (to - from) * (1 - Math.pow(1 - p, 4)); draw(); const ci = Math.floor(rot / (Math.PI * 2 / n)); if (ci !== V.roulette.ci) { V.roulette.ci = ci; SFX.tick(); }
         if (p < 1) return raf = requestAnimationFrame(tick);
         rot %= Math.PI * 2; const a = Math.PI * 2 / n, rel = (((-Math.PI / 2 - rot) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), idx = Math.floor(rel / a) % n;
         busy = false; winSheet('뽑혔어요', [R.items[idx]]).then(() => { if (R.remove && location.hash === '#roulette') setItems(R.items.filter((_, i) => i !== idx)); });
@@ -749,11 +759,11 @@ V.marble = () => {
   A = {
     ...base, mode(t) { M.mode = t.dataset.m; save(); V.marble(); }, k(t) { M.k = Math.max(1, Math.min(5, M.k + +t.dataset.d)); save(); V.marble(); },
     names() { M.items = c.students.map(s => s.name); save(); V.marble(); },
-    start() {
-      if (running) return; const n = Math.min(40, M.items.length); if (n < 2) return toast('참가자를 2명 이상 넣어 주세요'); if (M.items.length > 40) toast('40명까지만 굴려요');
-      world = marbleWorld(M.items.slice(0, 40)); running = true; $('#rank').innerHTML = ''; const fin = [], k = Math.min(M.k, n - 1); let told = false, time = 0, last = performance.now(), cam = 0;
+    async start() {
+      if (running || busy) return; const n = Math.min(40, M.items.length); if (n < 2) return toast('참가자를 2명 이상 넣어 주세요'); if (M.items.length > 40) toast('40명까지만 굴려요');
+      busy = true; const okc = await countdown('marble'); busy = false; if (!okc) return; world = marbleWorld(M.items.slice(0, 40)); running = true; $('#rank').innerHTML = ''; const fin = [], k = Math.min(M.k, n - 1); let told = false, time = 0, last = performance.now(), cam = 0; 
       const onDone = m => {
-        fin.push(m.name); const li = document.createElement('li'); li.textContent = m.name; if (M.mode === 'first' && fin.length <= k) li.className = 'win'; const rk = $('#rank'); rk.appendChild(li); rk.scrollTop = rk.scrollHeight;
+        fin.push(m.name); const li = document.createElement('li'); li.textContent = m.name; if (M.mode === 'first' && fin.length <= k) li.className = 'first'; const rk = $('#rank'); rk.appendChild(li); rk.scrollTop = rk.scrollHeight;
         if (told) return; let win = null;
         if (M.mode === 'first' && fin.length >= k) win = fin.slice(0, k);
         if (M.mode === 'last' && n - fin.length <= k) win = world.ms.filter(q => !q.done).map(q => q.name);
@@ -816,18 +826,19 @@ V.roster = () => {
   const c = S.classes.find(k => k.id === rosterId);
   if (!c) {
     app.innerHTML = `<div class="wrap">${topBar('명단', { noCls: true })}<div class="cols"><div class="card"><div class="sec">학급</div>${S.classes.map(k => `<button class="row" data-a="open" data-id="${k.id}"><span class="tx"><div class="t">${esc(k.name)}</div><div class="d">${k.students.length}명</div></span><span class="chev">${I.chev}</span></button>`).join('')}
-    <div style="padding:8px 24px 16px"><button class="btn soft wide" data-a="add">학급 추가</button></div></div>
+    <div style="padding:8px 24px 16px;display:grid;gap:8px"><button class="btn wide" data-a="xl">엑셀 파일로 학급 넣기</button><button class="btn soft wide" data-a="add">빈 학급 추가</button><p style="font-size:13px;color:var(--hint);font-weight:500">이름(성명) 칸이 있는 표면 돼요. 성별, 반 칸이 있으면 같이 읽고, 시트가 여러 개면 시트마다 학급이 돼요.</p></div></div>
     <div class="card"><div class="sec">백업</div><button class="row" data-a="exp"><span class="tx"><div class="t">백업 코드 복사</div><div class="d">다른 기기로 옮기거나 보관할 때 써요</div></span></button><button class="row" data-a="imp"><span class="tx"><div class="t">백업 코드로 불러오기</div><div class="d">지금 내용은 모두 바뀌어요</div></span></button></div></div></div>`;
     A = {
       ...base, open(t) { rosterId = t.dataset.id; V.roster(); window.scrollTo(0, 0); },
       add() { const k = newClass(`${S.classes.length + 1}반`); S.classes.push(k); save(); rosterId = k.id; V.roster(); },
+      xl() { pickExcel(list => { const only = S.classes.length === 1 && S.classes[0].example; const made = list.map(g => { const k = newClass(g.name); k.students = g.students; return k; }); S.classes = only ? made : S.classes.concat(made); S.cur = made[0].id; save(); V.roster(); toast(made.length > 1 ? `학급 ${made.length}개, 모두 ${made.reduce((n, k) => n + k.students.length, 0)}명을 넣었어요` : `${made[0].name} ${made[0].students.length}명을 넣었어요`); }); },
       exp() { copy(btoa(unescape(encodeURIComponent(JSON.stringify(S)))), '백업 코드를 복사했어요'); },
       imp() { const s = sheet(`<h3>백업 코드를 붙여 넣어 주세요</h3><div class="body"><textarea class="field" id="bk"></textarea></div><div class="acts"><button class="btn gray" data-s="no">취소</button><button class="btn" data-s="ok">불러오기</button></div>`); s.on({ no: s.close, ok() { try { const d = JSON.parse(decodeURIComponent(escape(atob($('#bk', s.el).value.trim())))); if (!d.classes || !d.classes.length) throw 0; S = Object.assign(defaults(), d); save(); s.close(); render(); toast('불러왔어요'); } catch (e) { toast('코드가 올바르지 않아요'); } } }); }
     }; return;
   }
   app.innerHTML = `<div class="wrap">${topBar('학급 편집', { noCls: true })}<div class="cols"><div style="display:grid;gap:16px"><div class="card pad"><label class="label" for="cn">학급 이름</label><input class="field" id="cn" value="${esc(c.name)}" maxlength="20"></div>
   <div class="card"><div class="cardhead"><b>학생 ${c.students.length}명</b></div>${c.students.map((s, i) => `<div class="stu"><span class="no">${i + 1}</span><input id="st-${s.id}" data-id="${s.id}" value="${esc(s.name)}" maxlength="12" aria-label="${i + 1}번 이름"><span class="seg"><button class="${s.g === 'M' ? 'on' : ''}" data-a="g" data-id="${s.id}" data-g="M">남</button><button class="${s.g === 'F' ? 'on' : ''}" data-a="g" data-id="${s.id}" data-g="F">여</button></span><button class="del" data-a="del" data-id="${s.id}" aria-label="${esc(s.name)} 삭제">×</button></div>`).join('') || '<div class="empty" style="padding:30px">아직 학생이 없어요</div>'}
-  <div class="bar" style="padding:10px 24px 16px"><button class="btn soft sm" data-a="paste">여러 명 붙여넣기</button><button class="btn gray sm" data-a="one">한 명 추가</button></div></div></div>
+  <div class="bar" style="padding:10px 24px 16px"><button class="btn soft sm" data-a="xl">엑셀 파일 넣기</button><button class="btn gray sm" data-a="paste">여러 명 붙여넣기</button><button class="btn gray sm" data-a="one">한 명 추가</button></div></div></div>
   <div class="card"><button class="row" data-a="adv"><span class="ic c-gray">${I.lock}</span><span class="tx"><div class="t">고급 설정</div><div class="d">비밀번호로 잠겨 있어요</div></span><span class="chev">${I.chev}</span></button>
   <button class="row" data-a="rmc"><span class="tx"><div class="t" style="color:var(--red)">학급 삭제</div></span></button></div></div></div>`;
   const changed = () => { c.example = false; c.seat && (c.seat.last = null); c.group.last = null; save(); };
@@ -837,6 +848,7 @@ V.roster = () => {
     ...base, back() { rosterId = null; V.roster(); },
     g(t) { const s = c.students.find(k => k.id === t.dataset.id); s.g = s.g === t.dataset.g ? '' : t.dataset.g; save(); $$(`[data-a=g][data-id="${s.id}"]`).forEach(b => b.classList.toggle('on', b.dataset.g === s.g)); },
     del(t) { const id = t.dataset.id; c.students = c.students.filter(s => s.id !== id); const R = c.rules; R.apart = R.apart.map(a => a.filter(k => k !== id)).filter(a => a.length > 1); R.together = R.together.filter(r => r.id !== id).map(r => ({ id: r.id, cands: r.cands.filter(k => k !== id) })).filter(r => r.cands.length); R.gsize = R.gsize.filter(r => r.id !== id); R.zone = R.zone.filter(r => r.id !== id); changed(); V.roster(); },
+    xl() { pickExcel(list => { const st = list.flatMap(g => g.students); c.students.push(...st); changed(); V.roster(); toast(`${st.length}명을 추가했어요`); }); },
     one() { c.students.push({ id: uid(), name: `학생 ${c.students.length + 1}`, g: '' }); changed(); V.roster(); const all = $$('.stu input'); all[all.length - 1].select(); },
     paste() { const s = sheet(`<h3>이름을 붙여 넣어 주세요</h3><p class="s">한 줄에 한 명씩이에요. 이름 뒤에 남, 여를 쓰면 성별도 들어가요.</p><div class="body"><textarea class="field" id="pn" placeholder="김서준 남&#10;이하은 여"></textarea></div><div class="acts"><button class="btn gray" data-s="no">취소</button><button class="btn" data-s="ok">추가</button></div>`); s.on({ no: s.close, ok() { const a = parseNames($('#pn', s.el).value); if (!a.length) return toast('이름을 넣어 주세요'); c.students.push(...a); changed(); s.close(); V.roster(); toast(`${a.length}명을 추가했어요`); } }); },
     async rmc() { if (!await confirmSheet(`${c.name}을(를) 삭제할까요?`, '명단과 설정이 모두 지워져요.', '삭제', true)) return; S.classes = S.classes.filter(k => k.id !== c.id); if (!S.classes.length) S.classes.push(newClass('1반')); if (!S.classes.find(k => k.id === S.cur)) S.cur = S.classes[0].id; save(); rosterId = null; V.roster(); },
@@ -888,7 +900,7 @@ function advSheet(c) {
     },
     check() {
       let gs = 0, ss = 0, seatOk = true; const N = 12, G = c.group, L = seatL(c);
-      for (let i = 0; i < N; i++) { if (Solver.solveGroups(c.students, R, { mode: G.mode, val: G.val, mix: S.opts.mix, avoid: false }).hard) gs++; const r = Solver.solveSeats(c.students, L, R, { mix: S.opts.mix, avoid: false }); if (!r) seatOk = false; else if (r.hard) ss++; }
+      for (let i = 0; i < N; i++) { if (Solver.solveGroups(c.students, R, { mode: G.mode, val: G.val, sizes: gSizes(c), mix: S.opts.mix, avoid: false }).hard) gs++; const r = Solver.solveSeats(c.students, L, R, { mix: S.opts.mix, avoid: false }); if (!r) seatOk = false; else if (r.hard) ss++; }
       const p = []; p.push(gs ? `모둠 뽑기는 ${N}번 중 ${gs}번 조건을 다 못 맞췄어요.` : '모둠 뽑기는 모두 맞았어요.'); p.push(!seatOk ? '자리 수가 모자라서 자리 뽑기는 점검하지 못했어요.' : ss ? `자리 뽑기는 ${N}번 중 ${ss}번 조건을 다 못 맞췄어요.` : '자리 뽑기도 모두 맞았어요.');
       if (gs || ss) p.push('겹치는 조건을 줄이거나 모둠 인원, 교실 배치를 바꿔 보세요.'); paint(p.join('<br>'));
     }
@@ -907,7 +919,7 @@ Object.assign(I, {
 V.home = () => {
   const c = cls();
   const row = (h, ic, col, t, d) => `<button class="row" data-a="go" data-h="${h}"><span class="ic ${col}">${I[ic]}</span><span class="tx"><div class="t">${t}</div><div class="d">${d}</div></span><span class="chev">${I.chev}</span></button>`;
-  app.innerHTML = `<div class="wrap"><div class="top"><span class="sp"></span><button class="iconbtn" data-a="full" aria-label="전체 화면" style="margin:0 -8px 0 0">${I.full}</button></div>
+  app.innerHTML = `<div class="wrap"><div class="top"><span class="sp"></span><button class="chip ${S.opts.sound === false ? '' : 'on'}" data-a="snd" aria-pressed="${S.opts.sound !== false}">효과음 ${S.opts.sound === false ? '꺼짐' : '켜짐'}</button><button class="iconbtn" data-a="full" aria-label="전체 화면" style="margin:0 -8px 0 0">${I.full}</button></div>
   <h1 class="h1">수업 도구함</h1>
   ${S.classes.length === 1 && c.example ? '<div class="note">지금은 예시 명단이에요. 명단에서 우리 반을 넣으면 모든 도구에 바로 쓰여요.</div>' : ''}
   <div class="cols"><div class="card"><div class="sec">뽑기</div>
@@ -922,16 +934,16 @@ V.home = () => {
   <div style="display:grid;gap:16px"><div class="card"><div class="sec">지금 학급</div>
   <button class="row" data-a="cls"><span class="ic c-gray">${I.group}</span><span class="tx"><div class="t">${esc(c.name)}</div><div class="d">${c.students.length}명</div></span><span class="val">바꾸기</span></button></div>
   <div class="card"><div class="sec">진행</div>${row('timer', 'timer', 'c-teal', '타이머', '활동 시간을 크게 보여 줘요')}
+  ${row('submit', 'check', 'c-blue', '제출 확인', '누가 언제 냈는지 기록해요')}
   ${row('score', 'score', 'c-blue', '점수판', '모둠 점수를 올리고 내려요')}
   ${row('goal', 'goal', 'c-red', '목표 온도계', '반 전체가 함께 목표를 채워요')}
   ${row('noise', 'noise', 'c-purple', '소음 측정기', '교실 소리 크기를 보여 줘요')}
-  ${row('today', 'board', 'c-green', '수업 안내판', '목표와 활동 순서를 띄워 둬요')}
-  ${row('submit', 'check', 'c-blue', '제출 확인', '누가 언제 냈는지 기록해요')}</div>
+  ${row('today', 'board', 'c-green', '수업 안내판', '목표와 활동 순서를 띄워 둬요')}</div>
   <div class="card"><div class="sec">도구</div>${row('draw', 'pen', 'c-orange', '화이트보드', '화면에 바로 써요')}
   ${row('qr', 'qr', 'c-gray', 'QR 만들기', '주소를 크게 띄워요')}
   ${row('cards', 'card', 'c-teal', '질문 카드', '수업 여는 가벼운 질문이에요')}</div>
-  <div class="card"><div class="sec">관리</div>${row('roster', 'list', 'c-gray', '명단', '학급과 학생을 관리해요')}</div></div></div></div>`;
-  A = { ...base, go(t) { location.hash = t.dataset.h; } };
+  <div class="card"><div class="sec">관리</div>${row('roster', 'list', 'c-gray', '명단', '학급과 학생을 관리해요')}</div></div></div><p style="text-align:center;color:var(--hint);font-size:13px;font-weight:500;margin-top:28px">11월 29일 밤 업데이트 · 제출 확인, 엑셀 명단, 모둠 인원 조절, 효과음</p></div>`;
+  A = { ...base, go(t) { location.hash = t.dataset.h; }, snd() { S.opts.sound = S.opts.sound === false; save(); V.home(); SFX.pop(); } };
 };
 
 /* ---------- 점수판 ---------- */
@@ -996,7 +1008,7 @@ V.ladder = () => {
     make() { const rungs = []; for (let l = 0; l < LV; l++) { const r = []; for (let k = 0; k < n - 1; k++) r[k] = !r[k - 1] && Math.random() < .42; rungs.push(r); } for (let k = 0; k < n - 1; k++) if (!rungs.some(r => r[k])) { const l = Math.floor(Math.random() * LV); if (!rungs[l][k - 1] && !rungs[l][k + 1]) rungs[l][k] = true; } lad = { n, rungs, done: {}, showAll: false }; V.ladder(); },
     go(t) {
       if (!lad) return toast('사다리 만들기를 먼저 눌러 주세요'); const i = +t.dataset.i; if (busy || lad.done[i] !== undefined) return; busy = true; const t0 = performance.now(), r = path(i);
-      const tick = now => { const f = Math.min(1, (now - t0) / 2200); paint(i, f); if (f < 1) return raf = requestAnimationFrame(tick); lad.done[i] = r.end; busy = false; V.ladder(); };
+      const tick = now => { const f = Math.min(1, (now - t0) / 2200); paint(i, f); if (f < 1) return raf = requestAnimationFrame(tick); lad.done[i] = r.end; busy = false; V.ladder(); celebrate(true); };
       raf = requestAnimationFrame(tick);
     },
     all() { for (let i = 0; i < n; i++) lad.done[i] = path(i).end; lad.showAll = true; V.ladder(); }
@@ -1018,10 +1030,10 @@ V.dice = () => {
   const rd = () => 1 + Math.floor(Math.random() * 6);
   A = {
     ...base, tab(t) { dcTab = t.dataset.m; V.dice(); }, n(t) { dcN = Math.max(1, Math.min(4, dcN + +t.dataset.d)); dcVal = Array.from({ length: dcN }, rd); V.dice(); },
-    roll() { if (busy) return; busy = true; for (let k = 0; k < 12; k++) later(() => { $('#dc').innerHTML = Array.from({ length: dcN }, () => die(rd())).join(''); }, k * 70); later(() => { dcVal = Array.from({ length: dcN }, rd); busy = false; V.dice(); $$('.die').forEach(d => d.classList.add('hit')); }, 900); },
-    flip() { if (busy) return; busy = true; const e = $('#cn2'); e.classList.remove('none'); e.classList.add('spin'); e.textContent = ''; later(() => { coin = Math.random() < .5 ? '앞' : '뒤'; busy = false; V.dice(); }, 900); },
+    roll() { if (busy) return; busy = true; for (let k = 0; k < 12; k++) later(() => { SFX.tick(); $('#dc').innerHTML = Array.from({ length: dcN }, () => die(rd())).join(''); }, k * 70); later(() => { dcVal = Array.from({ length: dcN }, rd); busy = false; V.dice(); $$('.die').forEach(d => d.classList.add('hit')); celebrate(true); }, 900); },
+    flip() { if (busy) return; busy = true; const e = $('#cn2'); e.classList.remove('none'); e.classList.add('spin'); e.textContent = ''; for (let k = 0; k < 8; k++) later(() => SFX.tick(), k * 100); later(() => { coin = Math.random() < .5 ? '앞' : '뒤'; busy = false; V.dice(); celebrate(true); }, 900); },
     mx(t) { numMax = Math.max(2, Math.min(99, numMax + +t.dataset.d)); V.dice(); }, uq() { numUniq = !numUniq; V.dice(); }, clr() { numDrawn = []; numLast = null; V.dice(); },
-    draw() { if (busy) return; const pool = Array.from({ length: numMax }, (_, i) => i + 1).filter(v => !numUniq || !numDrawn.includes(v)); if (!pool.length) return toast('모든 번호를 뽑았어요'); busy = true; const e = $('#nb'); e.className = 'name roll'; let t = 0; for (let i = 0; i < 16; i++) { t += 40 + i * i * .9; later(() => e.textContent = 1 + Math.floor(Math.random() * numMax), t); } later(() => { numLast = pool[Math.floor(Math.random() * pool.length)]; numDrawn.push(numLast); busy = false; V.dice(); $('#nb').classList.add('hit'); }, t + 200); }
+    draw() { if (busy) return; const pool = Array.from({ length: numMax }, (_, i) => i + 1).filter(v => !numUniq || !numDrawn.includes(v)); if (!pool.length) return toast('모든 번호를 뽑았어요'); busy = true; const e = $('#nb'); e.className = 'name roll'; let t = 0; for (let i = 0; i < 16; i++) { t += 40 + i * i * .9; later(() => { SFX.tick(); e.textContent = 1 + Math.floor(Math.random() * numMax); }, t); } later(() => { numLast = pool[Math.floor(Math.random() * pool.length)]; numDrawn.push(numLast); busy = false; V.dice(); $('#nb').classList.add('hit'); celebrate(true); }, t + 200); }
   };
 };
 
@@ -1040,27 +1052,40 @@ V.roles = () => {
 };
 
 /* ---------- 소음 측정기 ---------- */
-let nzLimit = 5;
+const NZ = [[40, '도서관처럼 조용해요'], [50, '조용한 교실이에요'], [60, '보통 대화 소리예요'], [70, '여럿이 크게 떠드는 소리예요'], [80, '진공청소기 옆 정도예요'], [999, '지하철 안보다 시끄러워요']];
 V.noise = () => {
-  let stream = null, actx = null, raf = 0, level = 0, over = 0, count = 0, armed = true, on = false;
-  app.innerHTML = `<div class="wrap">${topBar('소음 측정기', { noCls: true })}<div class="tool"><div class="stage"><div class="clock" style="padding:6vh 0 4vh"><div class="num" id="nzt" style="font-size:clamp(44px,9vw,110px);letter-spacing:-.03em;line-height:1.2">마이크를 켜 주세요</div>
-  <div class="meter"><i id="nzb"></i><b id="nzm"></b></div><p id="nzh" style="font-size:15px;font-weight:600;color:var(--hint);margin-top:16px;min-height:24px"></p></div>
+  const N = S.noise = S.noise || { limit: 65, cal: 0 };
+  let stream = null, actx = null, raf = 0, db = 30, over = 0, count = 0, armed = true, on = false, peak = 0, shown = 0;
+  const pct = v => Math.max(0, Math.min(100, (v - 30) / 70 * 100));
+  app.innerHTML = `<div class="wrap">${topBar('소음 측정기', { noCls: true })}<div class="tool"><div class="stage"><div class="clock" style="padding:4vh 0 3vh"><div class="num" id="nzd" style="font-size:clamp(84px,20vw,230px)">--<span style="font-size:.28em;color:var(--hint);letter-spacing:0"> dB</span></div>
+  <div class="msg" id="nzt" style="color:var(--sub);height:auto;min-height:32px;font-size:clamp(18px,2.6vw,30px)">마이크를 켜 주세요</div>
+  <div class="meter"><i id="nzb"></i><b id="nzm"></b></div><div class="scale"><span>30</span><span>50</span><span>70</span><span>90</span></div><p id="nzh" style="font-size:15px;font-weight:600;color:var(--hint);margin-top:14px;min-height:24px"></p></div>
   <div class="bar center"><button class="btn" data-a="mic" id="nzgo" style="min-width:220px">마이크 켜기</button></div></div>
-  <div class="side"><div class="card pad">${step('lim', nzLimit, '허용 크기')}<p style="font-size:13px;color:var(--hint);margin-top:6px">숫자가 작을수록 작은 소리에도 반응해요.</p></div><div class="card pad"><span class="label">기준을 넘은 횟수</span><div style="font-size:44px;font-weight:800;font-variant-numeric:tabular-nums" id="nzc">0</div></div><div class="bar"><button class="btn gray sm" data-a="zero">횟수 지우기</button></div></div></div></div>`;
-  const mark = () => $('#nzm').style.left = nzLimit * 10 + '%'; mark();
+  <div class="side"><div class="card pad">${step('lim', N.limit, '기준 (dB)')}${step('cal', (N.cal > 0 ? '+' : '') + N.cal, '보정 (dB)')}<p style="font-size:13px;color:var(--hint);margin-top:8px;line-height:1.5">기기 마이크로 어림한 값이라 실제 소음계와 다를 수 있어요. 소음계 앱과 나란히 두고 보정 값을 맞추면 더 정확해져요.</p></div>
+  <div class="card pad"><div class="opt"><span>기준을 넘은 횟수</span><b id="nzc" style="font-size:28px;font-variant-numeric:tabular-nums">0</b></div><div class="opt"><span>가장 컸던 소리</span><b id="nzp" style="font-size:28px;font-variant-numeric:tabular-nums">--</b></div></div>
+  <div class="card pad"><span class="label">이 정도 소리예요</span>${[['40', '도서관, 조용한 방'], ['50', '조용한 교실, 냉장고 소리'], ['60', '보통 대화'], ['70', '시끄러운 교실, 큰 목소리'], ['80', '진공청소기, 지하철 안'], ['90', '오래 들으면 귀에 부담']].map(([d, l]) => `<div style="display:flex;gap:12px;font-size:14px;font-weight:600;padding:3px 0"><span style="width:44px;color:var(--blue);font-variant-numeric:tabular-nums">${d} dB</span><span style="color:var(--sub)">${l}</span></div>`).join('')}</div>
+  <div class="bar"><button class="btn gray sm" data-a="zero">기록 지우기</button></div></div></div></div>`;
+  const mark = () => $('#nzm').style.left = pct(N.limit) + '%'; mark();
   const stop = () => { cancelAnimationFrame(raf); try { stream && stream.getTracks().forEach(t => t.stop()); actx && actx.close(); } catch (e) { } stream = actx = null; on = false; };
   cleanup.push(stop);
   A = {
-    ...base, lim(t) { nzLimit = Math.max(1, Math.min(9, nzLimit + +t.dataset.d)); t.parentNode.querySelector('b').textContent = nzLimit; mark(); }, zero() { count = 0; $('#nzc').textContent = 0; },
+    ...base, lim(t) { N.limit = Math.max(40, Math.min(90, N.limit + +t.dataset.d * 5)); save(); t.parentNode.querySelector('b').textContent = N.limit; mark(); },
+    cal(t) { N.cal = Math.max(-30, Math.min(30, N.cal + +t.dataset.d)); save(); t.parentNode.querySelector('b').textContent = (N.cal > 0 ? '+' : '') + N.cal; },
+    zero() { count = 0; peak = 0; $('#nzc').textContent = 0; $('#nzp').textContent = '--'; },
     async mic() {
-      if (on) { stop(); $('#nzgo').textContent = '마이크 켜기'; $('#nzt').textContent = '마이크를 켜 주세요'; $('#nzt').style.color = ''; $('#nzb').style.width = 0; return; }
+      if (on) { stop(); V.noise(); return; }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true }); actx = new (window.AudioContext || window.webkitAudioContext)(); const an = actx.createAnalyser(); an.fftSize = 1024; actx.createMediaStreamSource(stream).connect(an); const buf = new Float32Array(an.fftSize); on = true; $('#nzgo').textContent = '마이크 끄기'; $('#nzh').textContent = '';
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); actx = new (window.AudioContext || window.webkitAudioContext)(); const an = actx.createAnalyser(); an.fftSize = 2048; actx.createMediaStreamSource(stream).connect(an); const buf = new Float32Array(an.fftSize); on = true; $('#nzgo').textContent = '마이크 끄기'; $('#nzh').textContent = '';
         let last = performance.now();
-        const tick = now => { if (!on) return; const dt = (now - last) / 1000; last = now; an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const raw = Math.min(1, Math.sqrt(s / buf.length) * 7); level += (raw - level) * (raw > level ? .35 : .06); const lim = nzLimit / 10, loud = level > lim;
-          over = loud ? over + dt : 0; if (!loud && level < lim * .8) armed = true; if (over > 1.2 && armed) { armed = false; count++; $('#nzc').textContent = count; }
-          const b = $('#nzb'), tx = $('#nzt'); b.style.width = level * 100 + '%'; b.style.background = `var(--${loud ? 'red' : 'blue'})`; tx.textContent = over > 1.2 ? '조금만 조용히' : loud ? '소리가 커지고 있어요' : '좋아요'; tx.style.color = over > 1.2 ? 'var(--red)' : '';
-          raf = requestAnimationFrame(tick); };
+        const tick = now => {
+          if (!on) return; const dt = (now - last) / 1000; last = now; an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v;
+          const raw = Math.max(30, Math.min(100, 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-7) + 94 + N.cal)); db += (raw - db) * (raw > db ? .3 : .05);
+          const loud = db > N.limit; over = loud ? over + dt : 0; if (!loud && db < N.limit - 4) armed = true; if (over > 1.2 && armed) { armed = false; count++; $('#nzc').textContent = count; SFX.beep(); }
+          if (db > peak) { peak = db; $('#nzp').textContent = Math.round(peak) + ' dB'; }
+          const b = $('#nzb'); b.style.width = pct(db) + '%'; b.style.background = `var(--${loud ? 'red' : 'blue'})`;
+          if (now - shown > 200) { shown = now; const d = $('#nzd'); d.firstChild.textContent = Math.round(db); d.style.color = over > 1.2 ? 'var(--red)' : ''; const tx = $('#nzt'); tx.textContent = over > 1.2 ? '조금만 조용히 해 주세요' : NZ.find(z => db < z[0])[1]; tx.style.color = over > 1.2 ? 'var(--red)' : 'var(--sub)'; }
+          raf = requestAnimationFrame(tick);
+        };
         raf = requestAnimationFrame(tick);
       } catch (e) { $('#nzh').textContent = '이 화면에서는 마이크를 쓸 수 없어요. 따로 올린 주소(깃허브 등)에서 열고 마이크를 허용해 주세요.'; }
     }
@@ -1117,7 +1142,7 @@ V.cards = () => {
   app.innerHTML = `<div class="wrap">${topBar('질문 카드', { noCls: true })}<div class="tool"><div class="stage"><div class="big" style="min-height:40vh"><div class="qc ${qcCur ? 'in' : ''}" id="qc">${qcCur ? esc(qcCur) : '<span style="color:var(--fill2)">카드를 뽑아 주세요</span>'}</div></div><div class="bar center"><button class="btn" data-a="next" style="min-width:220px">${qcCur ? '다음 질문' : '질문 뽑기'}</button></div></div>
   <div class="side"><div class="card pad"><label class="label" for="qi">질문 목록 (한 줄에 하나)</label><textarea class="field" id="qi" style="min-height:260px">${esc(Q.items.join('\n'))}</textarea><div class="bar" style="margin-top:10px"><button class="btn gray sm" data-a="def">처음 목록으로</button></div></div></div></div></div>`;
   $('#qi').addEventListener('change', e => { Q.items = lines(e.target.value); qcLeft = []; save(); });
-  A = { ...base, def() { Q.items = QCARDS.split('\n'); qcLeft = []; save(); V.cards(); }, next() { if (!Q.items.length) return toast('질문을 넣어 주세요'); if (!qcLeft.length) qcLeft = Solver.shuffle(Q.items); qcCur = qcLeft.pop(); V.cards(); } };
+  A = { ...base, def() { Q.items = QCARDS.split('\n'); qcLeft = []; save(); V.cards(); }, next() { if (!Q.items.length) return toast('질문을 넣어 주세요'); if (!qcLeft.length) qcLeft = Solver.shuffle(Q.items); qcCur = qcLeft.pop(); SFX.pop(); V.cards(); } };
 };
 
 /* ---------- 제출 확인 ---------- */
@@ -1135,7 +1160,7 @@ V.submit = () => {
   app.innerHTML = `<div class="wrap">${topBar('제출 확인')}<div class="tool"><div class="stage"><div class="bar" style="margin-bottom:18px"><div><div style="font-size:22px;font-weight:800;letter-spacing:-.02em">${esc(T.name)}</div><div style="font-size:15px;font-weight:600;color:var(--hint)">제출 <b style="color:var(--blue)">${ok.length}</b> · 미제출 <b style="color:var(--red)">${no.length}</b></div></div><span class="sp"></span>
   <div class="seg">${[['all', '전체'], ['no', '미제출'], ['ok', '제출']].map(([k, l]) => `<button class="${subFilter === k ? 'on' : ''}" data-a="flt" data-m="${k}">${l}</button>`).join('')}</div></div>
   ${show.length ? `<div class="subs">${show.map(s => `<button class="sb ${T.done[s.id] ? 'on' : ''}" data-a="tap" data-id="${s.id}"><b>${esc(s.name)}</b><small>${T.done[s.id] ? subTime(T.done[s.id]) : '미제출'}</small></button>`).join('')}</div>` : `<div class="empty">${c.students.length ? '해당하는 학생이 없어요' : '명단에 학생이 없어요'}</div>`}</div>
-  <div class="side"><button class="btn wide" data-a="all" ${no.length ? '' : 'disabled'}>${no.length ? `남은 ${no.length}명 모두 제출로` : '모두 제출했어요'}</button>
+  <div class="side"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" data-a="all" ${no.length ? '' : 'disabled'}>전체 제출</button><button class="btn gray" data-a="none" ${ok.length ? '' : 'disabled'} style="background:var(--card)">전체 미제출</button></div>
   <div class="card"><div class="sec">과제</div>${B.tasks.map(t => `<div class="rule"><button data-a="sel" data-id="${t.id}" style="flex:1;text-align:left;font-weight:${t.id === T.id ? 800 : 600};color:var(--${t.id === T.id ? 'blue' : 'text'});overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)} <em>${c.students.filter(s => t.done[s.id]).length}/${c.students.length}</em></button><button class="del" data-a="rm" data-id="${t.id}" aria-label="${esc(t.name)} 삭제">×</button></div>`).join('')}
   <div class="bar" style="padding:8px 24px 16px;flex-wrap:nowrap"><input class="field" id="tn" placeholder="새 과제 이름" maxlength="24" style="padding:10px 14px"><button class="btn soft sm" data-a="add">추가</button></div></div>
   <div class="bar"><button class="btn gray sm" data-a="copy">전체 결과 복사</button><button class="btn gray sm" data-a="copyNo" ${no.length ? '' : 'disabled'}>미제출자 복사</button></div></div></div></div>`;
@@ -1145,15 +1170,110 @@ V.submit = () => {
     ...base, add, flt(t) { subFilter = t.dataset.m; V.submit(); }, sel(t) { B.cur = t.dataset.id; save(); V.submit(); },
     async tap(t) { const id = t.dataset.id; if (T.done[id]) { if (!await confirmSheet(`${nameOf(c, id)} 제출을 취소할까요?`, `${subFull(T.done[id])}에 제출로 기록돼 있어요.`, '취소하기', true)) return; delete T.done[id]; } else T.done[id] = Date.now(); save(); V.submit(); },
     all() { const now = Date.now(); no.forEach(s => T.done[s.id] = now); save(); V.submit(); toast(`${no.length}명을 제출로 바꿨어요`); },
+    async none() { if (!await confirmSheet('모두 미제출로 돌릴까요?', `${ok.length}명의 제출 시각이 지워져요.`, '돌리기', true)) return; T.done = {}; save(); V.submit(); },
     async rm(t) { const k = B.tasks.find(x => x.id === t.dataset.id); if (!await confirmSheet(`${k.name}을(를) 삭제할까요?`, '제출 기록도 같이 지워져요.', '삭제', true)) return; B.tasks = B.tasks.filter(x => x !== k); B.cur = null; save(); V.submit(); },
     copy() { copy([`번호\t이름\t제출\t제출 시각`].concat(c.students.map((s, i) => `${i + 1}\t${s.name}\t${T.done[s.id] ? '제출' : '미제출'}\t${T.done[s.id] ? subFull(T.done[s.id]) : ''}`)).join('\n'), '복사했어요. 스프레드시트에 붙여 넣으면 돼요'); },
     copyNo() { copy(no.map(s => s.name).join(', ')); }
   };
 };
 
+/* ---------- 엑셀 명단 ---------- */
+function loadXLSX() { return new Promise((res, rej) => { if (window.XLSX) return res(); const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+function rowsToClasses(rows, fallback) {
+  const cell = v => String(v == null ? '' : v).trim(), flat = v => cell(v).replace(/\s/g, '');
+  let h = -1, ni = -1, gi = -1, ci = -1, yi = -1;
+  for (let r = 0; r < Math.min(rows.length, 20) && ni < 0; r++) { const row = rows[r].map(flat), k = row.findIndex(v => /^(이름|성명|학생명|학생이름)$/.test(v)); if (k >= 0) { h = r; ni = k; gi = row.findIndex(v => v === '성별'); ci = row.findIndex(v => /^(반|학급)$/.test(v)); yi = row.findIndex(v => v === '학년'); } }
+  const best = re => { const n = {}; rows.forEach(r => r.forEach((v, i) => { if (re.test(cell(v))) n[i] = (n[i] || 0) + 1; })); const k = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; return k !== undefined && n[k] >= 2 ? +k : -1; };
+  const guess = ni < 0; if (guess) { ni = best(/^[가-힣]{2,5}$/); if (ni < 0) return []; }
+  if (gi < 0) gi = best(/^(남|여|남자|여자)$/);
+  const out = {}, skip = /^(이름|성명|번호|성별|비고|합계|계|담임|교사)$/;
+  for (let r = h + 1; r < rows.length; r++) {
+    const row = rows[r], name = cell(row[ni]); if (!name || skip.test(flat(name)) || (guess && !/^[가-힣]{2,5}$/.test(name))) continue;
+    const gv = gi >= 0 ? cell(row[gi]) : '', g = /^(남|M$)/i.test(gv) ? 'M' : /^(여|F$)/i.test(gv) ? 'F' : '';
+    let key = fallback; if (ci >= 0 && cell(row[ci])) key = (yi >= 0 && cell(row[yi]) ? cell(row[yi]).replace(/학년$/, '') + '학년 ' : '') + cell(row[ci]).replace(/반$/, '') + '반';
+    (out[key] = out[key] || []).push({ id: uid(), name, g });
+  }
+  return Object.entries(out).map(([name, students]) => ({ name, students }));
+}
+function pickExcel(onClasses) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    try { await loadXLSX(); } catch (e) { return toast('엑셀을 읽는 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요'); }
+    try {
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), base = f.name.replace(/\.[^.]+$/, ''); let all = [];
+      wb.SheetNames.forEach(sn => { const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' }); all = all.concat(rowsToClasses(rows, wb.SheetNames.length > 1 ? sn : base)); });
+      if (!all.length) return toast('이름을 찾지 못했어요. 이름이나 성명 칸이 있는지 확인해 주세요');
+      onClasses(all);
+    } catch (e) { toast('파일을 읽지 못했어요. 엑셀 파일이 맞는지 확인해 주세요'); }
+  };
+  inp.click();
+}
+/* ---------- 효과: 카운트다운, 꽃가루, 효과음 ---------- */
+let actx0 = null;
+function ac() { if (S.opts.sound === false) return null; try { actx0 = actx0 || new (window.AudioContext || window.webkitAudioContext)(); if (actx0.state === 'suspended') actx0.resume(); return actx0; } catch (e) { return null; } }
+function tone(f, t0, dur, type, vol, f2) { const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol || .25, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .03); }
+function noise(t0, dur, vol) { const a = ac(); if (!a) return; const b = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2); const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(a.destination); s.start(a.currentTime + t0); }
+const SFX = {
+  tick() { tone(1100, 0, .04, 'square', .06); }, beep() { tone(587, 0, .22, 'sine', .32); }, go() { tone(1175, 0, .5, 'sine', .32); }, pop() { tone(420, 0, .14, 'triangle', .28, 980); },
+  tada() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .085, .55, 'triangle', .2)); tone(1568, .34, .8, 'sine', .14); },
+  bang() { noise(0, .45, .4); tone(170, 0, .32, 'sine', .45, 48); }
+};
+function clearFx() { $$('.cd,.cf,.dim').forEach(e => e.remove()); }
+function countdown(hash) {
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'cd'; d.innerHTML = '<b></b>'; document.body.appendChild(d); const b = d.firstChild; let n = 3;
+    const stepCd = () => { if (!d.isConnected || location.hash !== '#' + hash) { d.remove(); return res(false); } if (n === 0) { d.remove(); SFX.go(); return res(true); } b.textContent = n; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; SFX.beep(); n--; setTimeout(stepCd, 720); };
+    stepCd();
+  });
+}
+function confetti(count) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.createElement('canvas'); cv.className = 'cf'; document.body.appendChild(cv); const W = cv.width = innerWidth, H = cv.height = innerHeight, x = cv.getContext('2d');
+  const ps = Array.from({ length: count }, (_, i) => { const left = i % 2, a = (left ? -Math.PI / 3 : -Math.PI * 2 / 3) + (Math.random() - .5) * .9, v = (H * .9 + Math.random() * H * .7); return { x: left ? -10 : W + 10, y: H * .72, vx: Math.cos(a) * v * (W / H > 1 ? 1.2 : .7), vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - .5) * 14, w: 7 + Math.random() * 9, h: 5 + Math.random() * 7, c: VIVID[i % 7] }; });
+  let last = performance.now(), t = 0;
+  const tick = now => { const dt = Math.min(.04, (now - last) / 1000); last = now; t += dt; x.clearRect(0, 0, W, H); for (const p of ps) { p.vy += H * 1.5 * dt; p.vx *= .985; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.globalAlpha = Math.max(0, Math.min(1, 3.2 - t)); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 1.3))); x.restore(); } if (t < 3.2 && cv.isConnected) requestAnimationFrame(tick); else cv.remove(); };
+  requestAnimationFrame(tick);
+}
+function celebrate(light) { confetti(light ? 70 : 180); SFX.tada(); if (!light) SFX.bang(); }
+
+/* ---------- 모둠 뽑기 (모둠별 인원 직접 정하기 포함) ---------- */
+function gSizes(c) { const k = c.group.custom; return k && k.reduce((a, b) => a + b, 0) === c.students.length ? k : null; }
+V.groups = () => {
+  const c = cls(), G = c.group, n = c.students.length, cus = G.custom, sum = cus ? cus.reduce((a, b) => a + b, 0) : n, bad = cus && sum !== n;
+  const cards = g => g.map((ids, i) => `<div class="grp"><h3>${i + 1}모둠</h3><ul>${ids.map(id => `<li>${esc(nameOf(c, id))}</li>`).join('')}</ul></div>`).join('');
+  app.innerHTML = `<div class="wrap">${topBar('모둠 뽑기')}<div class="tool"><div class="stage" id="gst">${G.last ? `<div class="groups">${cards(G.last)}</div>` : '<div class="empty">모둠 뽑기를 누르면 여기에 나와요</div>'}</div>
+  <div class="side"><button class="btn wide" data-a="draw" ${n && !bad ? '' : 'disabled'}>${G.last ? '다시 뽑기' : '모둠 뽑기'}</button>
+  <div class="card pad">${cus ? '' : `<div class="seg" style="margin-bottom:8px"><button class="${G.mode === 'size' ? 'on' : ''}" data-a="mode" data-m="size">인원으로</button><button class="${G.mode === 'count' ? 'on' : ''}" data-a="mode" data-m="count">모둠 수로</button></div>${step('val', G.val, G.mode === 'size' ? '한 모둠 인원' : '모둠 수')}`}
+  ${sw('cus', !!cus, '모둠별 인원 직접 정하기')}${cus ? cus.map((v, i) => `<div class="opt"><span>${i + 1}모둠</span><span class="step"><button data-a="cs" data-i="${i}" data-d="-1" aria-label="${i + 1}모둠 줄이기">−</button><b>${v}</b><button data-a="cs" data-i="${i}" data-d="1" aria-label="${i + 1}모둠 늘리기">+</button></span></div>`).join('') + `<div class="bar" style="margin-top:10px"><button class="btn gray sm" data-a="gadd">모둠 추가</button><button class="btn gray sm" data-a="gdel">모둠 빼기</button></div><p style="font-size:14px;font-weight:700;margin-top:10px;color:var(--${bad ? 'red' : 'hint'})">${bad ? (sum < n ? `${n - sum}명이 남아요. 인원을 늘려 주세요` : `${sum - n}명이 모자라요. 인원을 줄여 주세요`) : `합계 ${sum}명 · 학생 ${n}명`}</p>` : ''}</div>
+  <div class="card pad">${sw('mix', S.opts.mix, '남녀 고르게')}${sw('avoid', S.opts.avoid, '지난 모둠과 다르게')}</div>
+  <div class="bar"><button class="btn gray sm" data-a="copy" ${G.last ? '' : 'disabled'}>결과 복사</button></div></div></div></div>`;
+  const re = () => { save(); V.groups(); };
+  A = {
+    ...base,
+    mode(t) { G.mode = t.dataset.m; G.val = G.mode === 'size' ? 4 : 6; re(); },
+    val(t) { G.val = Math.max(G.mode === 'size' ? 2 : 1, Math.min(15, G.val + +t.dataset.d)); re(); },
+    cus() { G.custom = cus ? null : Solver.groupSizes(n, G.mode, G.val, []).sort((a, b) => b - a); re(); },
+    cs(t) { const i = +t.dataset.i; cus[i] = Math.max(1, Math.min(12, cus[i] + +t.dataset.d)); re(); },
+    gadd() { if (cus.length < 15) cus.push(Math.max(1, n - sum) || 3); re(); }, gdel() { if (cus.length > 1) cus.pop(); re(); },
+    mix() { S.opts.mix = !S.opts.mix; re(); }, avoid() { S.opts.avoid = !S.opts.avoid; re(); },
+    copy() { copy(G.last.map((g, i) => `${i + 1}모둠: ${g.map(id => nameOf(c, id)).join(', ')}`).join('\n')); },
+    async draw() {
+      if (busy) return; busy = true;
+      const res = Solver.solveGroups(c.students, c.rules, { mode: G.mode, val: G.val, sizes: gSizes(c), mix: S.opts.mix, avoid: S.opts.avoid, last: G.last });
+      G.last = res.groups; save();
+      $('#gst').innerHTML = `<div class="groups">${res.groups.map((g, i) => `<div class="grp"><h3>${i + 1}모둠</h3><ul></ul></div>`).join('')}</div>`;
+      if (!await countdown('groups')) return;
+      const uls = $$('#gst ul'); let k = 0; const max = Math.max(...res.groups.map(g => g.length));
+      for (let j = 0; j < max; j++) res.groups.forEach((g, i) => { if (g[j]) later(() => { SFX.tick(); const li = document.createElement('li'); li.className = 'in'; li.textContent = nameOf(c, g[j]); uls[i].appendChild(li); }, 200 + (k++) * 110); });
+      later(() => { busy = false; V.groups(); celebrate(); }, 600 + k * 110);
+    }
+  };
+};
+
 /* ---------- 라우터 ---------- */
 function render() {
-  cleanup.forEach(f => f()); cleanup = []; busy = false; seatEdit = false;
+  cleanup.forEach(f => f()); cleanup = []; busy = false; seatEdit = false; clearFx();
   const h = location.hash.slice(1); if (h !== 'roster') rosterId = null;
   (V[h] || V.home)(); window.scrollTo(0, 0);
 }
