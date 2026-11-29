@@ -273,6 +273,10 @@ textarea.field{resize:vertical;min-height:140px;line-height:1.6}
 .seg.tabs{margin-bottom:20px;background:var(--fill2);padding:4px;border-radius:14px}
 .seg.tabs button{height:42px;padding:0 22px;font-size:16px;border-radius:11px;color:var(--sub)}
 .seg.tabs button.on{color:var(--text)}
+.sb.bad{background:var(--red-soft)}.sb.bad b,.sb.bad small{color:var(--red)}
+.sb.warn{background:#FFF3E0}.sb.warn b,.sb.warn small{color:#C56A00}
+:root[data-theme="dark"] .sb.warn{background:#3A2A12}:root[data-theme="dark"] .sb.warn b,:root[data-theme="dark"] .sb.warn small{color:#FFB54D}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sb.warn{background:#3A2A12}:root:not([data-theme="light"]) .sb.warn b,:root:not([data-theme="light"]) .sb.warn small{color:#FFB54D}}
 </style>
 </head>
 <body>
@@ -961,6 +965,11 @@ V.home = () => {
   const homeroom = `<div style="display:grid;gap:16px"><div class="card"><div class="sec">학급 운영</div>
   ${row('seats', 'seat', 'c-blue', '자리 뽑기', '달마다 저장하고 지난 짝은 피해요')}
   ${row('docs', 'doc', 'c-orange', '서류 걷기', '서류별로 누가 냈는지 확인해요')}
+  ${row('attend', 'attend', 'c-green', '출결 체크', '결석, 지각, 조퇴를 날짜별로 남겨요')}
+  ${row('notice', 'note', 'c-purple', '알림장', '전달 사항을 띄우고 문구를 복사해요')}
+  ${row('clean', 'clean', 'c-teal', '청소 당번', '구역별로 나누고 차례대로 돌려요')}
+  ${row('jobs', 'job', 'c-blue', '1인 1역', '역할을 뽑고 돌아가며 맡아요')}
+  ${row('counsel', 'talk', 'c-gray', '상담 기록', '학생·학부모 상담을 잠가서 보관해요')}
   ${row('goal', 'goal', 'c-red', '목표 온도계', '반 전체가 함께 목표를 채워요')}</div>
   <div class="card"><div class="sec">뽑기</div>
   ${row('groups', 'group', 'c-green', '모둠 뽑기', '인원이나 모둠 수에 맞춰 나눠요')}
@@ -983,7 +992,7 @@ V.home = () => {
   <h1 class="h1" style="margin-bottom:16px">수업 도구함</h1>
   <div class="seg tabs" role="tablist"><button role="tab" aria-selected="${!hr}" class="${hr ? '' : 'on'}" data-a="tab" data-m="class">수업용</button><button role="tab" aria-selected="${hr}" class="${hr ? 'on' : ''}" data-a="tab" data-m="home">담임용</button></div>
   ${S.classes.length === 1 && c.example ? '<div class="note">지금은 예시 명단이에요. 명단에서 우리 반을 넣으면 모든 도구에 바로 쓰여요.</div>' : ''}
-  <div class="cols">${hr ? homeroom : lesson}</div><p style="text-align:center;color:var(--hint);font-size:13px;font-weight:500;margin-top:28px">11월 29일 밤 업데이트 · 담임용 탭, 자리 달마다 저장, 서류 걷기</p></div>`;
+  <div class="cols">${hr ? homeroom : lesson}</div><p style="text-align:center;color:var(--hint);font-size:13px;font-weight:500;margin-top:28px">11월 29일 밤 업데이트 · 출결, 알림장, 청소 당번, 1인 1역, 상담 기록</p></div>`;
   A = {
     ...base, go(t) { location.hash = t.dataset.h; }, snd() { S.opts.sound = S.opts.sound === false; save(); V.home(); SFX.pop(); },
     tab(t) { S.tabCls[S.tab] = S.cur; S.tab = t.dataset.m; const k = S.tabCls[S.tab]; if (k && S.classes.find(x => x.id === k)) S.cur = k; save(); V.home(); }
@@ -1400,9 +1409,122 @@ V.seats = () => {
     }
   };
 };
+
+/* ========== 담임용 도구 ========== */
+Object.assign(I, {
+  attend: svg('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>'), clean: svg('<path d="M14 3l-4 9M7 12h8l2 9H5z"/><path d="M10 16v5M13 16v5"/>'),
+  job: svg('<rect x="6" y="3" width="12" height="18" rx="2.500"/><circle cx="12" cy="10" r="2.500"/><path d="M9 16h6M10 6h4"/>'), talk: svg('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/>'),
+  note: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M9 9h6M9 13h6M9 17h3"/>')
+});
+const HR = c => c.hr = c.hr || { attend: {}, clean: null, jobs: null, counsel: [], notice: {} };
+const dkey = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const dparse = k => new Date(k + 'T00:00:00');
+const dlabel = k => { const d = dparse(k); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`; };
+const dshift = (k, n) => { const d = dparse(k); d.setDate(d.getDate() + n); return dkey(d); };
+const dnav = (k, a) => `<div class="bar" style="margin-bottom:16px"><button class="btn gray sm" data-a="${a}" data-d="-1" aria-label="이전 날">‹</button><div style="font-size:20px;font-weight:800;letter-spacing:-.02em;min-width:150px;text-align:center">${dlabel(k)}</div><button class="btn gray sm" data-a="${a}" data-d="1" aria-label="다음 날">›</button>${k === dkey(new Date()) ? '' : `<button class="btn soft sm" data-a="${a}" data-d="0">오늘</button>`}</div>`;
+
+/* ---------- 출결 체크 ---------- */
+let atDate = null, atView = 'day', atMonth = null;
+const atText = r => r.t === '결석' || r.k === '기타' ? (r.k === '기타' ? r.t : r.k + r.t) : r.k + r.t;
+V.attend = () => {
+  const c = cls(), A0 = HR(c).attend; atDate = atDate || dkey(new Date()); atMonth = atMonth || atDate.slice(0, 7);
+  const day = A0[atDate] || {}, cnt = t => c.students.filter(s => day[s.id] && day[s.id].t === t).length;
+  const recs = Object.keys(A0).filter(k => k.startsWith(atMonth)).sort().flatMap(k => Object.entries(A0[k]).map(([sid, r]) => ({ k, sid, r }))).filter(x => nameOf(c, x.sid));
+  const mcnt = (sid, t) => recs.filter(x => x.sid === sid && x.r.t === t).length;
+  const dayHtml = `${dnav(atDate, 'day')}<p style="font-size:15px;font-weight:600;color:var(--hint);margin-bottom:14px">결석 <b style="color:var(--red)">${cnt('결석')}</b> · 지각 <b style="color:var(--text)">${cnt('지각')}</b> · 조퇴 <b style="color:var(--text)">${cnt('조퇴')}</b> · 결과 <b style="color:var(--text)">${cnt('결과')}</b></p>
+  ${c.students.length ? `<div class="subs">${c.students.map(s => { const r = day[s.id]; return `<button class="sb ${r ? (r.t === '결석' ? 'bad' : 'warn') : ''}" data-a="tap" data-id="${s.id}"><b>${esc(s.name)}</b><small>${r ? esc(atText(r)) : '출석'}</small></button>`; }).join('')}</div>` : '<div class="empty">명단에 학생이 없어요</div>'}`;
+  const [my, mm] = atMonth.split('-').map(Number);
+  const monHtml = `<div class="bar" style="margin-bottom:16px"><button class="btn gray sm" data-a="mon" data-d="-1" aria-label="이전 달">‹</button><div style="font-size:20px;font-weight:800;min-width:150px;text-align:center">${my}년 ${mm}월</div><button class="btn gray sm" data-a="mon" data-d="1" aria-label="다음 달">›</button></div>
+  <div class="mx"><table><thead><tr><th>이름</th><th>결석</th><th>지각</th><th>조퇴</th><th>결과</th><th>증빙 안 냄</th></tr></thead><tbody>${c.students.map(s => { const v = ['결석', '지각', '조퇴', '결과'].map(t => mcnt(s.id, t)), nd = recs.filter(x => x.sid === s.id && !x.r.doc && x.r.k !== '미인정').length; return `<tr><td>${esc(s.name)}</td>${v.map((n, i) => `<td style="font-weight:700;color:var(--${n ? (i ? 'text' : 'red') : 'fill2'})">${n || '·'}</td>`).join('')}<td style="font-weight:700;color:var(--${nd ? 'red' : 'fill2'})">${nd || '·'}</td></tr>`; }).join('')}</tbody></table></div>
+  ${recs.length ? `<div style="margin-top:20px;display:grid;gap:6px">${recs.map(x => `<div style="font-size:14px;font-weight:600;color:var(--sub)"><span style="color:var(--hint);font-variant-numeric:tabular-nums">${+x.k.slice(5, 7)}/${+x.k.slice(8)}</span> ${esc(nameOf(c, x.sid))} · ${esc(atText(x.r))}${x.r.memo ? ' · ' + esc(x.r.memo) : ''}${x.r.k === '미인정' ? '' : x.r.doc ? ' · 증빙 받음' : ' · <span style="color:var(--red)">증빙 안 냄</span>'}</div>`).join('')}</div>` : ''}`;
+  app.innerHTML = `<div class="wrap">${topBar('출결 체크')}<div class="tool"><div class="stage"><div class="bar" style="margin-bottom:16px"><div class="seg"><button class="${atView === 'day' ? 'on' : ''}" data-a="vw" data-m="day">날짜별</button><button class="${atView === 'mon' ? 'on' : ''}" data-a="vw" data-m="mon">달별 모아 보기</button></div></div>${atView === 'day' ? dayHtml : monHtml}</div>
+  <div class="side"><div class="card pad"><p style="font-size:14px;color:var(--sub);font-weight:500;line-height:1.6">학생을 누르면 결석, 지각, 조퇴, 결과와 사유를 고를 수 있어요. 아무것도 안 누른 학생은 출석이에요.</p></div><div class="bar"><button class="btn gray sm" data-a="copy">${my}년 ${mm}월 기록 복사</button></div></div></div></div>`;
+  A = {
+    ...base, vw(t) { atView = t.dataset.m; V.attend(); }, day(t) { atDate = +t.dataset.d ? dshift(atDate, +t.dataset.d) : dkey(new Date()); atMonth = atDate.slice(0, 7); V.attend(); },
+    mon(t) { const d = new Date(my, mm - 1 + +t.dataset.d, 1); atMonth = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; V.attend(); },
+    copy() { copy(['날짜\t이름\t구분\t사유\t증빙'].concat(recs.map(x => `${x.k}\t${nameOf(c, x.sid)}\t${atText(x.r)}\t${x.r.memo || ''}\t${x.r.k === '미인정' ? '' : x.r.doc ? '받음' : '안 냄'}`)).join('\n'), '복사했어요. 스프레드시트에 붙여 넣으면 돼요'); },
+    tap(t) {
+      const id = t.dataset.id, cur = Object.assign({ t: '출석', k: '질병', memo: '', doc: false }, day[id] || {});
+      const s = sheet(''); const segs = (key, arr) => `<div class="seg" style="flex-wrap:wrap">${arr.map(v => `<button class="${cur[key] === v ? 'on' : ''}" data-s="set" data-k="${key}" data-v="${v}">${v}</button>`).join('')}</div>`;
+      const paint = () => { const memo = $('#am', s.el); if (memo) cur.memo = memo.value; s.el.innerHTML = `<h3>${esc(nameOf(c, id))}</h3><p class="s">${dlabel(atDate)}</p><div class="body" style="display:grid;gap:14px">${segs('t', ['출석', '결석', '지각', '조퇴', '결과'])}${cur.t === '출석' ? '' : `${segs('k', ['질병', '인정', '미인정', '기타'])}<input class="field" id="am" placeholder="사유 (예: 감기, 병원 진료)" maxlength="40" value="${esc(cur.memo)}">${cur.k === '미인정' ? '' : `<div class="opt"><span>증빙 서류 받음</span><button class="sw ${cur.doc ? 'on' : ''}" data-s="doc" role="switch" aria-checked="${cur.doc}" aria-label="증빙 서류 받음"></button></div>`}`}</div><div class="acts"><button class="btn gray" data-s="no">취소</button><button class="btn" data-s="ok">저장</button></div>`; };
+      paint();
+      s.on({ no: s.close, set(b) { cur[b.dataset.k] = b.dataset.v; paint(); }, doc() { cur.doc = !cur.doc; paint(); }, ok() { const memo = $('#am', s.el); if (memo) cur.memo = memo.value.trim(); A0[atDate] = A0[atDate] || {}; if (cur.t === '출석') delete A0[atDate][id]; else A0[atDate][id] = cur; if (!Object.keys(A0[atDate]).length) delete A0[atDate]; save(); s.close(); V.attend(); } });
+    }
+  };
+};
+
+/* ---------- 청소 당번 · 1인 1역 ---------- */
+const DUTY = {
+  clean: { title: '청소 당번', label: '청소 구역 (한 줄에 하나)', rest: '이번에 쉬는 사람', def: '교실 쓸기 3\n교실 닦기 3\n칠판 · 교탁 1\n분리수거 2\n복도 2' },
+  jobs: { title: '1인 1역', label: '역할 (한 줄에 하나)', rest: '아직 역할이 없는 사람', def: '출석부 챙기기\n칠판 지우기 2\n우유 나르기 2\n에너지 지킴이\n알림장 적기\n게시판 관리\n학급 문고 정리\n분리수거 2\n급식 질서 2\n체육 준비 2\n창문 · 환기 2\n화분 물 주기' }
+};
+function dutyView(kind) {
+  const K = DUTY[kind], c = cls(), H = HR(c), D = H[kind] = H[kind] || { text: K.def, order: [], shift: 0 }, N = c.students.length;
+  D.order = D.order.filter(id => nameOf(c, id)); c.students.forEach(s => { if (!D.order.includes(s.id)) D.order.push(s.id); });
+  const zones = lines(D.text).map(l => { const m = l.match(/^(.*?)[\s]+(\d{1,2})\s*명?$/); return m ? { name: m[1].trim(), n: Math.max(1, +m[2]) } : { name: l, n: 1 }; });
+  const total = zones.reduce((a, z) => a + z.n, 0); let p = 0;
+  const who = i => D.order[((i + D.shift) % N + N) % N];
+  const groups = zones.map(z => { const ids = []; for (let i = 0; i < z.n && p < N; i++) ids.push(who(p++)); return { name: z.name, ids }; });
+  const rest = []; while (p < N) rest.push(who(p++));
+  app.innerHTML = `<div class="wrap">${topBar(K.title)}<div class="tool"><div class="stage" id="dst">${N && zones.length ? `<div class="groups">${groups.map(g => `<div class="grp" style="min-height:0"><h3>${esc(g.name)}</h3><ul>${g.ids.map(id => `<li>${esc(nameOf(c, id))}</li>`).join('') || '<li style="color:var(--fill2)">-</li>'}</ul></div>`).join('')}${rest.length ? `<div class="grp" style="min-height:0;background:none;border:2px dashed var(--fill2)"><h3 style="color:var(--hint)">${K.rest}</h3><ul>${rest.map(id => `<li style="font-size:17px;color:var(--sub)">${esc(nameOf(c, id))}</li>`).join('')}</ul></div>` : ''}</div>` : `<div class="empty">${N ? '오른쪽에 내용을 적어 주세요' : '명단에 학생이 없어요'}</div>`}</div>
+  <div class="side"><button class="btn wide" data-a="next" ${N ? '' : 'disabled'}>다음 차례로 돌리기</button>
+  <div class="card pad"><label class="label" for="dz">${K.label}</label><textarea class="field" id="dz" style="min-height:190px">${esc(D.text)}</textarea><p style="font-size:13px;color:var(--hint);font-weight:500;margin-top:8px">이름 뒤에 숫자를 쓰면 그 인원이 맡아요. 지금 ${total}자리 · 학생 ${N}명</p></div>
+  <div class="bar"><button class="btn gray sm" data-a="mix" ${N ? '' : 'disabled'}>새로 뽑기</button><button class="btn gray sm" data-a="copy" ${N ? '' : 'disabled'}>결과 복사</button></div></div></div></div>`;
+  $('#dz').addEventListener('change', e => { D.text = e.target.value; save(); dutyView(kind); });
+  A = {
+    ...base, next() { D.shift += kind === 'jobs' ? 1 : (total < N ? total : (zones[0] ? zones[0].n : 1)); save(); dutyView(kind); SFX.pop(); },
+    async mix() { if (busy) return; busy = true; const ok = await countdown(kind); busy = false; if (!ok) return; D.order = Solver.shuffle(D.order); D.shift = 0; save(); dutyView(kind); celebrate(); },
+    copy() { copy(`[${c.name} ${K.title}]\n` + groups.map(g => `${g.name}: ${g.ids.map(id => nameOf(c, id)).join(', ')}`).join('\n')); }
+  };
+}
+V.clean = () => dutyView('clean');
+V.jobs = () => dutyView('jobs');
+
+/* ---------- 상담 기록 ---------- */
+let csOpen = false, csSid = null, csFilter = 'all', csWho = '학생', csHow = '대면';
+V.counsel = () => {
+  const c = cls(), L = HR(c).counsel;
+  if (!csOpen) { app.innerHTML = `<div class="wrap">${topBar('상담 기록')}<div class="stage"><div class="empty">상담 기록은 잠겨 있어요<br><br><button class="btn" data-a="unlock">비밀번호로 열기</button></div></div></div>`; A = { ...base, async unlock() { if (await pinSheet()) { csOpen = true; V.counsel(); } } }; return; }
+  const of = id => L.filter(r => r.sid === id).sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts), s0 = c.students.find(s => s.id === csSid);
+  if (s0) {
+    const rs = of(s0.id);
+    app.innerHTML = `<div class="wrap">${topBar('상담 기록')}<div class="tool"><div class="stage"><div style="font-size:24px;font-weight:800;letter-spacing:-.02em;margin-bottom:16px">${esc(s0.name)} <span style="font-size:15px;color:var(--hint);font-weight:600">${rs.length}회</span></div>
+    ${rs.length ? `<div style="display:grid;gap:10px">${rs.map(r => `<div style="background:var(--fill);border-radius:16px;padding:14px 16px"><div style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;color:var(--blue)"><span style="flex:1">${dlabel(r.date)} · ${esc(r.who)} · ${esc(r.how)}</span><button data-a="rm" data-id="${r.id}" style="color:var(--hint);font-size:18px;width:28px;height:28px" aria-label="기록 삭제">×</button></div><div style="font-size:16px;font-weight:500;white-space:pre-wrap;margin-top:4px">${esc(r.memo)}</div></div>`).join('')}</div>` : '<div class="empty" style="padding:40px">아직 기록이 없어요</div>'}</div>
+    <div class="side"><div class="card pad" style="display:grid;gap:12px"><div><label class="label" for="cd">날짜</label><input class="field" id="cd" type="date" value="${dkey(new Date())}" style="padding:10px 14px"></div>
+    <div class="seg">${['학생', '학부모'].map(v => `<button class="${csWho === v ? 'on' : ''}" data-a="who" data-v="${v}">${v}</button>`).join('')}</div><div class="seg">${['대면', '전화', '문자'].map(v => `<button class="${csHow === v ? 'on' : ''}" data-a="how" data-v="${v}">${v}</button>`).join('')}</div>
+    <div><label class="label" for="cm">내용</label><textarea class="field" id="cm" style="min-height:130px"></textarea></div><button class="btn" data-a="add">기록 추가</button></div></div></div></div>`;
+    const keep = f => { const m = $('#cm').value, d = $('#cd').value; f(); V.counsel(); $('#cm').value = m; $('#cd').value = d; };
+    A = {
+      ...base, back() { csSid = null; V.counsel(); }, who(t) { keep(() => csWho = t.dataset.v); }, how(t) { keep(() => csHow = t.dataset.v); },
+      add() { const memo = $('#cm').value.trim(); if (!memo) return toast('내용을 적어 주세요'); L.push({ id: uid(), sid: s0.id, date: $('#cd').value || dkey(new Date()), who: csWho, how: csHow, memo, ts: Date.now() }); save(); V.counsel(); toast('기록했어요'); },
+      async rm(t) { if (!await confirmSheet('이 기록을 지울까요?', '', '지우기', true)) return; const i = L.findIndex(r => r.id === t.dataset.id); if (i >= 0) L.splice(i, 1); save(); V.counsel(); }
+    }; return;
+  }
+  const none = c.students.filter(s => !of(s.id).length), show = csFilter === 'none' ? none : c.students;
+  app.innerHTML = `<div class="wrap">${topBar('상담 기록')}<div class="tool"><div class="stage"><div class="bar" style="margin-bottom:18px"><div style="font-size:15px;font-weight:600;color:var(--hint)">상담한 학생 <b style="color:var(--blue)">${c.students.length - none.length}</b> · 아직 <b style="color:var(--red)">${none.length}</b></div><span class="sp"></span><div class="seg"><button class="${csFilter === 'all' ? 'on' : ''}" data-a="flt" data-m="all">전체</button><button class="${csFilter === 'none' ? 'on' : ''}" data-a="flt" data-m="none">아직 안 한 학생</button></div></div>
+  ${show.length ? `<div class="subs">${show.map(s => { const r = of(s.id); return `<button class="sb ${r.length ? 'on' : ''}" data-a="open" data-id="${s.id}"><b>${esc(s.name)}</b><small>${r.length ? `${r.length}회 · ${+r[0].date.slice(5, 7)}/${+r[0].date.slice(8)}` : '아직 없음'}</small></button>`; }).join('')}</div>` : '<div class="empty">해당하는 학생이 없어요</div>'}</div>
+  <div class="side"><div class="card pad"><p style="font-size:14px;color:var(--sub);font-weight:500;line-height:1.6">학생을 누르면 기록을 보고 추가할 수 있어요. 이 화면을 나가면 다시 잠겨요. 기록은 이 기기에만 저장돼요.</p></div><div class="bar"><button class="btn gray sm" data-a="copy" ${L.length ? '' : 'disabled'}>전체 기록 복사</button><button class="btn gray sm" data-a="lock">지금 잠그기</button></div></div></div></div>`;
+  A = { ...base, flt(t) { csFilter = t.dataset.m; V.counsel(); }, open(t) { csSid = t.dataset.id; V.counsel(); window.scrollTo(0, 0); }, lock() { csOpen = false; V.counsel(); },
+    copy() { copy(['날짜\t이름\t대상\t방법\t내용'].concat(L.filter(r => nameOf(c, r.sid)).sort((a, b) => a.date.localeCompare(b.date)).map(r => `${r.date}\t${nameOf(c, r.sid)}\t${r.who}\t${r.how}\t${r.memo.replace(/\s*\n\s*/g, ' / ')}`)).join('\n'), '복사했어요. 스프레드시트에 붙여 넣으면 돼요'); } };
+};
+
+/* ---------- 알림장 ---------- */
+let ntDate = null, ntEdit = false;
+V.notice = () => {
+  const c = cls(), N0 = HR(c).notice; ntDate = ntDate || dkey(new Date()); const text = N0[ntDate] || '', ls = lines(text);
+  const past = Object.keys(N0).sort().reverse().slice(0, 12);
+  app.innerHTML = `<div class="wrap">${topBar('알림장')}<div class="tool"><div class="stage">${dnav(ntDate, 'day')}${ntEdit ? `<label class="label" for="nt">전달할 내용 (한 줄에 하나)</label><textarea class="field" id="nt" style="min-height:240px" placeholder="체육복 챙겨 오기&#10;가정통신문 회신서 내일까지&#10;8시 30분까지 등교">${esc(text)}</textarea><div class="bar" style="margin-top:14px"><button class="btn" data-a="done">띄우기</button></div>` : ls.length ? `<div class="today" style="padding:8px 0 0"><ol>${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>` : '<div class="empty">이 날 알림장이 아직 없어요<br><br><button class="btn soft" data-a="edit">내용 적기</button></div>'}</div>
+  <div class="side">${ntEdit ? '' : `<div class="bar"><button class="btn gray sm" data-a="edit">내용 고치기</button><button class="btn gray sm" data-a="copy" ${ls.length ? '' : 'disabled'}>문구 복사</button></div>`}
+  <div class="card"><div class="sec">지난 알림장</div>${past.map(k => `<button class="row" data-a="go" data-k="${k}" style="min-height:52px;padding-top:8px;padding-bottom:8px"><span class="tx"><div class="t" style="font-size:15px;color:var(--${k === ntDate ? 'blue' : 'text'})">${dlabel(k)}</div><div class="d" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lines(N0[k])[0] || '')}</div></span></button>`).join('') || '<p style="padding:6px 24px 16px;font-size:14px;color:var(--hint);font-weight:500">적은 알림장이 날짜별로 쌓여요.</p>'}</div></div></div></div>`;
+  A = {
+    ...base, day(t) { ntDate = +t.dataset.d ? dshift(ntDate, +t.dataset.d) : dkey(new Date()); ntEdit = false; V.notice(); }, go(t) { ntDate = t.dataset.k; ntEdit = false; V.notice(); }, edit() { ntEdit = true; V.notice(); $('#nt').focus(); },
+    done() { const v = $('#nt').value.trim(); if (v) N0[ntDate] = v; else delete N0[ntDate]; save(); ntEdit = false; V.notice(); },
+    copy() { copy(`[${c.name} 알림장] ${dlabel(ntDate)}\n` + ls.map((l, i) => `${i + 1}. ${l}`).join('\n')); }
+  };
+};
 /* ---------- 라우터 ---------- */
 function render() {
-  cleanup.forEach(f => f()); cleanup = []; busy = false; seatEdit = false; seatRec = null; clearFx();
+  cleanup.forEach(f => f()); cleanup = []; busy = false; seatEdit = false; seatRec = null; csOpen = false; csSid = null; ntEdit = false; clearFx();
   const h = location.hash.slice(1); if (h !== 'roster') rosterId = null;
   (V[h] || V.home)(); window.scrollTo(0, 0);
 }
