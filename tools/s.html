@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>학급 투표 · 건의함</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 학생 화면: 한 손으로 누르는 큰 버튼, 흰 카드 두 장(투표, 건의함) */
+:root{--bg:#F2F4F6;--card:#FFFFFF;--fill:#F2F4F6;--fill2:#E5E8EB;--text:#191F28;--sub:#4E5968;--hint:#8B95A1;--blue:#3182F6;--blue-press:#1B64DA;--blue-soft:#E8F3FF;--red:#F04452;
+  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#101014;--card:#1B1B21;--fill:#26262E;--fill2:#33333D;--text:#ECEDEF;--sub:#B4B8C0;--hint:#858A94;--blue:#4593FC;--blue-press:#3182F6;--blue-soft:#1A2A44;--red:#F66570;color-scheme:dark}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.5;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;word-break:keep-all}
+button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 60px;display:grid;gap:16px}
+h1{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.3}h1 small{display:block;font-size:14px;font-weight:600;color:var(--hint)}
+.card{background:var(--card);border-radius:24px;padding:24px}
+.lab{font-size:14px;font-weight:700;color:var(--blue);margin-bottom:8px}
+.q{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.35;margin-bottom:16px;text-wrap:balance}
+.opts{display:grid;gap:10px}
+.opt{min-height:60px;border-radius:16px;background:var(--fill);font-size:18px;font-weight:700;padding:12px 18px;text-align:left;transition:transform .08s}
+.opt:active{transform:scale(.98)}.opt.on{background:var(--blue);color:#fff}
+.btn{height:56px;border-radius:16px;background:var(--blue);color:#fff;font-size:17px;font-weight:700;width:100%}
+.btn:active{background:var(--blue-press)}.btn[disabled]{opacity:.35}
+.field{width:100%;background:var(--fill);border:2px solid transparent;border-radius:14px;padding:14px 16px;font-size:16px;outline:none}
+.field:focus{border-color:var(--blue);background:var(--card)}textarea.field{min-height:120px;resize:vertical;line-height:1.6}
+.hint{font-size:14px;font-weight:600;color:var(--hint);margin-top:10px}.empty{color:var(--hint);font-weight:600;text-align:center;padding:20px 0}
+.bar{height:14px;border-radius:7px;background:var(--fill);overflow:hidden;margin:6px 0 14px}.bar i{display:block;height:100%;background:var(--blue);border-radius:7px}
+.row{display:flex;justify-content:space-between;font-size:17px;font-weight:700}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:12px 20px;border-radius:14px;font-size:15px;font-weight:600;max-width:calc(100% - 32px);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="card"><div class="empty">연결하는 중이에요</div></div></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, set, get, push, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* 「시장에 가면」과 같은 Firebase 프로젝트 (데이터는 rooms/ct_코드 에 저장) */
+const firebaseConfig = { apiKey: "AIzaSyDiehLZ1aKv8E3N_pD4bNmw0zgMexau99U", authDomain: "marketgo-80ab5.firebaseapp.com", databaseURL: "https://marketgo-80ab5-default-rtdb.firebaseio.com", projectId: "marketgo-80ab5", storageBucket: "marketgo-80ab5.firebasestorage.app", messagingSenderId: "666715038541", appId: "1:666715038541:web:b0f84a9703aa70aeca4d04" };
+const db = getDatabase(initializeApp(firebaseConfig));
+const app = document.getElementById('app'), $ = q => document.querySelector(q);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
+function toast(m) { document.querySelectorAll('.toast').forEach(t => t.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); }
+
+let pid = ls.get('ct_pid'); if (!pid) { pid = Math.random().toString(36).slice(2, 12); ls.set('ct_pid', pid); }
+let code = '', meta = null, poll = null, box = null, mine = null, name = ls.get('ct_name') || '', sentAt = 0, unMine = null, minePoll = '';
+const R = p => ref(db, `rooms/ct_${code}/${p}`);
+
+function form(msg) {
+  app.innerHTML = `<h1>학급 투표 · 건의함<small>선생님 화면의 입장 코드를 넣어 주세요</small></h1><div class="card" style="display:grid;gap:12px"><input class="field" id="jc" inputmode="numeric" maxlength="4" placeholder="입장 코드 4자리" value="${esc(ls.get('ct_code') || '')}" style="font-size:24px;text-align:center;letter-spacing:.3em"><button class="btn" data-a="join">들어가기</button>${msg ? `<p class="hint" style="color:var(--red);margin:0">${esc(msg)}</p>` : ''}</div>`;
+}
+async function join(c) {
+  if (!/^\d{4}$/.test(c)) return form('숫자 4자리를 넣어 주세요');
+  code = c; let ok = false;
+  try { ok = (await get(R('meta'))).exists(); } catch (e) { return form('연결하지 못했어요. 인터넷을 확인해 주세요'); }
+  if (!ok) return form('그런 코드가 없어요. 다시 확인해 주세요');
+  ls.set('ct_code', c);
+  onValue(R('meta'), s => { meta = s.val(); draw(); });
+  onValue(R('box'), s => { box = s.val(); draw(); });
+  onValue(R('poll'), s => {
+    poll = s.val();
+    if (poll && poll.id !== minePoll) { if (unMine) unMine(); minePoll = poll.id; mine = null; unMine = onValue(R(`votes/${poll.id}/${pid}`), v => { mine = v.val(); draw(); }); }
+    draw();
+  });
+}
+function draw() {
+  if (!meta) return;
+  const act = document.activeElement, keep = {}; document.querySelectorAll('#nm,#sg').forEach(e => keep[e.id] = e.value);
+  let p = '<div class="empty">지금 진행 중인 투표가 없어요</div>';
+  if (poll && poll.open) {
+    const needName = !poll.anon && !name;
+    p = `<div class="q">${esc(poll.q)}</div>${needName ? `<div style="display:grid;gap:10px"><input class="field" id="nm" maxlength="10" placeholder="내 이름"><button class="btn" data-a="name">이름 정하기</button><p class="hint" style="margin:0">이 투표는 누가 무엇을 골랐는지 선생님이 볼 수 있어요.</p></div>`
+      : `<div class="opts">${poll.opts.map((o, i) => `<button class="opt ${mine && mine.c === i ? 'on' : ''}" data-a="vote" data-i="${i}" aria-pressed="${!!(mine && mine.c === i)}">${esc(o)}</button>`).join('')}</div><p class="hint">${mine ? '투표했어요. 마감 전까지 바꿀 수 있어요.' : poll.anon ? '누가 무엇을 골랐는지는 아무도 볼 수 없어요.' : `${esc(name)} 이름으로 투표해요.`}</p>`}`;
+  } else if (poll) {
+    const res = poll.show && poll.result, n = res ? res.reduce((a, b) => a + b, 0) : 0;
+    p = `<div class="q">${esc(poll.q)}</div>${res ? poll.opts.map((o, i) => `<div class="row"><span>${esc(o)}${mine && mine.c === i ? ' <span style="color:var(--blue);font-size:13px">내 선택</span>' : ''}</span><span>${res[i] || 0}표</span></div><div class="bar"><i style="width:${n ? (res[i] || 0) / n * 100 : 0}%"></i></div>`).join('') : '<div class="empty">투표가 마감됐어요. 결과는 선생님 화면을 봐 주세요</div>'}`;
+  }
+  const b = box && box.open ? `<textarea class="field" id="sg" maxlength="300" placeholder="우리 반에 바라는 점, 불편한 점을 적어 주세요"></textarea><button class="btn" data-a="send" style="margin-top:12px">익명으로 보내기</button><p class="hint">이름은 전달되지 않아요. 친구를 곤란하게 하는 글은 쓰지 않기로 해요.</p>` : '<div class="empty">건의함이 닫혀 있어요</div>';
+  app.innerHTML = `<h1>${esc(meta.name || '우리 반')}<small>학급 투표 · 건의함</small></h1><div class="card"><div class="lab">투표</div>${p}</div><div class="card"><div class="lab">익명 건의함</div>${b}</div>`;
+  for (const k in keep) { const e = document.getElementById(k); if (e) { e.value = keep[k]; if (act && act.id === k) e.focus(); } }
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-a]'); if (!t) return; const a = t.dataset.a;
+  if (a === 'join') return join($('#jc').value.trim());
+  if (a === 'name') { const v = $('#nm').value.trim(); if (!v) return toast('이름을 적어 주세요'); name = v; ls.set('ct_name', v); return draw(); }
+  if (a === 'vote') { if (!poll || !poll.open) return; const v = { c: +t.dataset.i, at: serverTimestamp() }; if (!poll.anon) v.name = name; try { await set(R(`votes/${poll.id}/${pid}`), v); } catch (err) { toast('투표가 전달되지 않았어요. 다시 눌러 주세요'); } return; }
+  if (a === 'send') { const el = $('#sg'), v = el.value.trim(); if (!v) return toast('내용을 적어 주세요'); if (Date.now() - sentAt < 15000) return toast('조금 있다가 다시 보내 주세요'); try { await push(R('items'), { text: v.slice(0, 300), at: serverTimestamp() }); sentAt = Date.now(); el.value = ''; toast('선생님께 전달했어요'); } catch (err) { toast('전달되지 않았어요. 다시 눌러 주세요'); } }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'jc') join(e.target.value.trim()); });
+const pc = new URLSearchParams(location.search).get('c');
+if (pc) join(pc.trim()); else form();
+</script>
+</body>
+</html>
