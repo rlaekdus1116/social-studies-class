@@ -958,13 +958,27 @@ V.home = () => {
   <div class="card"><div class="sec">도구</div>${row('draw', 'pen', 'c-orange', '화이트보드', '화면에 바로 써요')}
   ${row('qr', 'qr', 'c-gray', 'QR 만들기', '주소를 크게 띄워요')}
   ${row('cards', 'card', 'c-teal', '질문 카드', '수업 여는 가벼운 질문이에요')}</div>${manage}</div>`;
-  const homeroom = `<div class="card"><div class="sec">학급 운영</div>
+  const homeroom = `<div style="display:grid;gap:16px"><div class="card"><div class="sec">학급 운영</div>
   ${row('seats', 'seat', 'c-blue', '자리 뽑기', '달마다 저장하고 지난 짝은 피해요')}
   ${row('docs', 'doc', 'c-orange', '서류 걷기', '서류별로 누가 냈는지 확인해요')}
   ${row('goal', 'goal', 'c-red', '목표 온도계', '반 전체가 함께 목표를 채워요')}</div>
+  <div class="card"><div class="sec">뽑기</div>
+  ${row('groups', 'group', 'c-green', '모둠 뽑기', '인원이나 모둠 수에 맞춰 나눠요')}
+  ${row('roles', 'role', 'c-teal', '역할 뽑기', '모둠 안에서 역할을 돌아가며 맡아요')}
+  ${row('picker', 'mic', 'c-orange', '발표자 뽑기', '한 명씩, 겹치지 않게 뽑아요')}
+  ${row('roulette', 'wheel', 'c-purple', '룰렛', '항목을 넣고 돌려요')}
+  ${row('marble', 'marble', 'c-red', '구슬 뽑기', '구슬이 도착한 순서로 정해요')}
+  ${row('ladder', 'ladder', 'c-blue', '사다리 타기', '순서나 벌칙을 짝지어요')}
+  ${row('dice', 'dice', 'c-orange', '주사위 · 동전 · 번호', '간단하게 하나만 정할 때 써요')}</div></div>
   <div style="display:grid;gap:16px">${clsCard}
-  <div class="card"><div class="sec">조회 · 종례</div>${row('timer', 'timer', 'c-teal', '타이머', '시간을 크게 보여 줘요')}
-  ${row('noise', 'noise', 'c-purple', '소음 측정기', '교실 소리를 데시벨로 보여 줘요')}</div>${manage}</div>`;
+  <div class="card"><div class="sec">진행</div>${row('timer', 'timer', 'c-teal', '타이머', '시간을 크게 보여 줘요')}
+  ${row('submit', 'check', 'c-blue', '제출 확인', '과제를 누가 언제 냈는지 기록해요')}
+  ${row('score', 'score', 'c-blue', '점수판', '모둠 점수를 올리고 내려요')}
+  ${row('noise', 'noise', 'c-purple', '소음 측정기', '교실 소리를 데시벨로 보여 줘요')}
+  ${row('today', 'board', 'c-green', '수업 안내판', '목표와 활동 순서를 띄워 둬요')}</div>
+  <div class="card"><div class="sec">도구</div>${row('draw', 'pen', 'c-orange', '화이트보드', '화면에 바로 써요')}
+  ${row('qr', 'qr', 'c-gray', 'QR 만들기', '주소를 크게 띄워요')}
+  ${row('cards', 'card', 'c-teal', '질문 카드', '가볍게 여는 질문이에요')}</div>${manage}</div>`;
   app.innerHTML = `<div class="wrap"><div class="top"><span class="sp"></span><button class="chip ${S.opts.sound === false ? '' : 'on'}" data-a="snd" aria-pressed="${S.opts.sound !== false}">효과음 ${S.opts.sound === false ? '꺼짐' : '켜짐'}</button><button class="iconbtn" data-a="full" aria-label="전체 화면" style="margin:0 -8px 0 0">${I.full}</button></div>
   <h1 class="h1" style="margin-bottom:16px">수업 도구함</h1>
   <div class="seg tabs" role="tablist"><button role="tab" aria-selected="${!hr}" class="${hr ? '' : 'on'}" data-a="tab" data-m="class">수업용</button><button role="tab" aria-selected="${hr}" class="${hr ? 'on' : ''}" data-a="tab" data-m="home">담임용</button></div>
