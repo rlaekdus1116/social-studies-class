@@ -1,0 +1,90 @@
+.frame{position:fixed;inset:0;z-index:65;isolation:isolate;background:#233e46;font:500 18px/1.5 'Malgun Gothic',system-ui,sans-serif;color:#302f2a;overflow:auto;display:flex;flex-direction:column;justify-content:space-between}
+body:has(.frame){overflow:hidden}
+.frame .backdrop{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;z-index:-2;filter:saturate(.78)}
+.frame:before{content:"";position:fixed;inset:0;background:linear-gradient(transparent 53%,#172c334f);z-index:-1;pointer-events:none}
+.filmTools,.turn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.filmTools{padding:clamp(10px,2vw,26px)}
+.frame button,.frame .pbtn,.dp-overlay .frame .pbtn{color:#34362e;font:700 16px/1.3 system-ui;border:0;border-radius:14px;background:#fffaf0;padding:10px 18px;min-height:44px;box-shadow:0 2px 5px #16262e25;cursor:pointer}
+.talk{width:min(95%,1220px);margin:30px auto max(3vh,16px);display:flex;align-items:flex-end;gap:24px;animation:appears .28s ease-out}
+.talk.rhs{flex-direction:row-reverse}
+.speaker,.jay{width:clamp(96px,14vw,184px);aspect-ratio:1;object-fit:cover;border-radius:30%;border:4px solid #fffaee;box-shadow:0 4px 16px #18283722}
+.speaker{border-radius:36%;margin-bottom:4px}
+.bubble{position:relative;flex:1;min-width:0;background:#fffbf1fa;border-radius:26px;padding:clamp(16px,2vw,28px);box-shadow:0 6px 22px #14202825}
+.bubble:before{content:"";position:absolute;left:-19px;bottom:46px;width:22px;height:26px;background:#fffbf1;clip-path:polygon(100% 0,0 85%,100% 100%)}
+.rhs .bubble:before{left:auto;right:-19px;transform:scaleX(-1)}
+.by{font-size:clamp(15px,1.6vw,21px);color:#34655c;font-weight:800}
+.words{font-size:clamp(20px,2.15vw,32px);line-height:1.5;letter-spacing:-.035em;word-break:keep-all;overflow-wrap:anywhere;margin:6px 0 12px}
+.words b{background:linear-gradient(transparent 64%,#ffe593 64%)}
+.frame .turn button{background:#ebe9de;box-shadow:none}
+.frame .turn button:last-child,.frame button.on,.dp-overlay .frame .turn button:last-child{background:#24574e;color:white}
+.turn small{margin-right:auto;color:#786c5d;font-size:15px}
+.frame .chart{display:none;position:fixed;inset:0;background:#8bafc0;z-index:-1}.chart svg{width:100%;height:100%}
+.frame.geo .chart{display:block}.frame.geo .talk{visibility:hidden}
+@keyframes appears{from{opacity:.1;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+@media(max-width:620px){
+ .talk,.talk.rhs{display:block;position:relative;margin-top:105px;width:94%}.speaker{position:absolute;bottom:calc(100% - 4px);left:6px;width:86px;border-width:2px}.rhs .speaker{left:auto;right:6px}
+ .bubble{border-radius:18px;padding:14px}.bubble:before,.rhs .bubble:before{left:80px;bottom:100%;width:25px;height:14px;clip-path:polygon(0 0,0 100%,100% 100%)}.rhs .bubble:before{left:auto;right:80px}
+ .words{font-size:18px}.frame button,.dp-overlay .frame .pbtn{font-size:14px;padding:8px 11px}.filmTools{gap:5px}
+}
+@media(max-height:520px) and (orientation:landscape){.talk{margin:6px auto;gap:18px}.bubble{padding:10px 18px}.words{font-size:17px;margin:2px 0}.speaker{width:90px}.filmTools{padding:6px}.frame button{padding:6px 12px;min-height:37px}}
+.rolepic{width:36px;height:36px;object-fit:cover;border-radius:50%;vertical-align:middle}
+.rolegrid .rolepic,.rolecard .rolepic,.wheel .rolepic{width:54px;height:54px}
+.wheel .rolepic{border:2px solid white}
+body:not(.paper):has(#homeBtn),body:not(.paper):has(#nm),body:has(.mission){background:#edf2eb;color:#283e39;--panel:#fffdf7;--line:#c8d7cf;--txt:#253d37;--cyan:#226258;--dim:#506b65;--yel:#eebf45;--grn:#246c57;--red:#b44a36}
+body:not(.paper) .shelf,body:not(.paper) .shelf small,body:not(.paper) .shelf p{color:#31564f}
+.shelf button{background:white;box-shadow:0 3px 10px #35352013}
+.shelf img,.cover,.rolepic{filter:saturate(.73)}
+body:not(.paper) .top{background:#264c46;color:white}
+body:not(.paper) .top .iconbtn,body.paper .top .iconbtn{width:auto;min-width:48px;padding:0 10px;font:700 15px system-ui;background:#fffaf0;color:#244b42}
+body:not(.paper) .card,body:not(.paper) .qbox,body:not(.paper) .file,body:not(.paper) .rolecard{background:#fffdf7;color:#253d37;box-shadow:0 8px 25px #26443b14;border-color:#d1d9cf}
+body:not(.paper) .btn:not(.ghost):not(.yel):not(.red){background:#286255;color:white}
+body:not(.paper) :is(input,textarea,.opt,.rolegrid button,.now,.btn.ghost,.hint){background:#f2f4ee!important;color:#24473e!important;border-color:#bdcec6!important}
+body:not(.paper) .tag{color:#23463e;background:#e8efe8}
+body:not(.paper) .fb.bad{color:#8e372b;background:#ffebe1}
+body:not(.paper) .fb.good{color:#185945;background:#dcf3df}
+body:not(.paper) .file header{background:#26574e;color:#fff}
+body:not(.paper) .file .body{padding:20px}
+body:not(.paper) .file .body>.jay,.card.center>.jay{width:112px;display:block;margin:0 auto 12px}
+body:not(.paper) .file{margin:auto;max-width:670px;max-height:none;border-radius:22px}
+body:not(.paper) .modal{display:flex;flex-direction:column;background:#132f35a8;backdrop-filter:blur(4px)}
+body:not(.paper) .modal .file{flex-shrink:0;animation:appears .3s ease-out}
+.mission .mapbox{border:0;border-radius:22px;box-shadow:0 4px 16px #26443b17}
+.mission .wr-map{display:block}
+.missionHead{display:flex;align-items:center;gap:16px;margin-bottom:12px}.missionHead .jay{width:78px;border:0}
+.missionHead h2{margin:0}.missionHead p{margin:4px 0 0}
+.keys span{color:#fff9d7;border-color:#ffffff66}
+.stash{display:flex;gap:6px;justify-content:center;margin:16px auto}
+.stash b{border-radius:10px;background:#e7ecdf;color:#87998e;display:grid;place-items:center;width:clamp(28px,8vw,48px);height:50px;font-size:23px}
+.stash b.got{background:#ffe284;color:#453e26}
+.stash b.fresh{animation:collect .6s ease-out}
+@keyframes collect{0%{transform:translateY(-50px) scale(2);opacity:0}70%{transform:scale(1.2)}}
+.paths{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.paths button{display:flex;gap:8px;align-items:center;text-align:left;border-radius:12px;background:#fffdf7;color:#243e36;padding:7px;font-size:15px;font-weight:bold}
+.paths img{width:54px;height:44px;object-fit:cover;border-radius:8px}
+.paths button.done{background:#d1e6d8}
+.mission .finalGo{margin-left:auto;flex:none}.cover{width:100%;height:116px;object-fit:cover;border-radius:12px}
+body.paper .dp-case .cover{height:76px}
+body.paper .stage .bot img{width:100%;height:100%;object-fit:contain;border-radius:26px}
+body.paper .stage .bot{z-index:2}.stage .cover{position:absolute;inset:0;height:100%;width:100%;filter:brightness(.7)}
+@media(max-width:740px){.paths{grid-template-columns:1fr 1fr}.paths button{font-size:13px}.missionHead{flex-wrap:wrap}.missionHead .jay{width:54px}.missionHead h2{font-size:17px}.missionHead p{font-size:14px}.top:has(.keys){flex-wrap:wrap}.top .keys{order:5;width:100%;justify-content:center}.missionHead .finalGo{width:100%}.missionHead div{flex:1}}
+.shelf h1 .jay{width:80px;vertical-align:middle;margin-right:12px}
+body:not(.paper){background:#edf2eb;color:#283e39;--panel:#fffdf7;--line:#c8d7cf;--txt:#253d37;--cyan:#226258;--dim:#506b65}
+body:has(.seg){background:#0b1827;color:white;--txt:#fff;--panel:#102437;--line:#29405a;--dim:#adc1d3;--cyan:#4de3ff}
+body:has(.seg) .card{background:#102437;color:white}
+.frame .chart svg{max-height:100vh}
+.frame .chart{pointer-events:none}
+.frame .filmTools{isolation:auto}
+.frame .filmTools button.compare{position:static}
+.frame .chart svg{min-width:0}
+body:not(.paper) .opt.sel{background:#d0ecde!important;border-color:#276757!important}
+body:not(.paper) .rolecard h2,body:not(.paper) .tag:has(.rolepic){color:#26574e!important}
+body:not(.paper) .ox button{background:#f3f5f1}
+body:not(.paper) .ox .o{color:#266a91}
+body:not(.paper) .ox .x{color:#b64336}
+.frame .filmTools button{white-space:nowrap}
+.frame .by{letter-spacing:-.03em}
+.frame.geo .chart{background:#c6e2e5}
+.frame .turn .block{color:#335848;background:#ebe9de}
+.frame .turn .block:disabled{opacity:.35}
+.frame .turn .block:last-child{background:#ebe9de;color:#335848}
+@media(max-width:520px){.frame .filmTools button,.dp-overlay .frame .filmTools button.pbtn{padding:7px 9px;font-size:13px}.frame .filmTools{gap:4px}.mission .wr-map{min-width:620px}.shelf h1 .jay{width:56px}}

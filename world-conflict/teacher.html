@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>진행판 · 세계 분쟁 방탈출</title>
+<style>
+  :root { --bg:#050b14; --panel:#0c1a2b; --line:#1e3a57; --cyan:#4de3ff; --red:#ff4d5e; --yel:#ffd24d; --grn:#52d68a; --txt:#e8f1fb; --dim:#8fa6bf; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--txt); font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; font-size:16px; line-height:1.5; }
+  button { font:inherit; color:inherit; cursor:pointer; border:0; } input { font:inherit; }
+  .top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 16px; background:#081424; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  .top h1 { font-size:19px; margin:0 8px 0 0; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; } .seg button { padding:9px 14px; background:#0f2238; font-weight:700; } .seg button.on { background:var(--cyan); color:#03202b; }
+  .btn { background:#0f2238; border:1px solid var(--line); border-radius:10px; padding:9px 14px; font-weight:700; } .btn.pri { background:var(--yel); color:#2b1d00; border-color:var(--yel); } .btn.danger { background:#3a1220; border-color:#7a2233; color:#ffb3bb; }
+  .btn.on { background:var(--cyan); color:#03202b; border-color:var(--cyan); }
+  .wrap { padding:14px 16px 60px; max-width:1500px; margin:0 auto; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr); gap:14px; align-items:start; }
+  @media (max-width:1000px) { .grid { grid-template-columns:1fr; } }
+  .wr-map { display:block; width:100%; height:auto; border-radius:12px; } .wr-spot { cursor:default; }
+  table { width:100%; border-collapse:collapse; font-size:15px; } th,td { padding:7px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; } th { color:var(--dim); font-size:13px; position:sticky; top:0; background:var(--panel); }
+  .pips i { display:inline-block; width:15px; height:15px; border-radius:4px; background:#1b3350; margin-right:2px; font-style:normal; font-size:10px; text-align:center; line-height:15px; color:#2b1d00; font-weight:900; } .pips i.on { background:var(--yel); }
+  .tag { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:800; background:#13314f; color:var(--cyan); border:1px solid #23527c; } .tag.red { background:#3a1220; color:#ff9aa5; border-color:#7a2233; } .tag.grn { background:#0e3323; color:#8ff0c0; border-color:#1f6b48; }
+  .dim { color:var(--dim); } .stat { font-size:34px; font-weight:900; } .stats { display:flex; gap:22px; flex-wrap:wrap; margin-bottom:10px; } .stats div span { display:block; font-size:13px; color:var(--dim); }
+  .roles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; } @media (max-width:1100px) { .roles { grid-template-columns:repeat(2,minmax(0,1fr)); } } @media (max-width:640px) { .roles { grid-template-columns:1fr; } }
+  .rolebox { border:2px solid; border-radius:14px; padding:12px; background:#0a1626; } .rolebox h3 { margin:0 0 6px; font-size:18px; }
+  .bar { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:14px; } .bar .b { height:10px; border-radius:5px; background:currentColor; min-width:3px; } .bar .n { font-weight:900; width:1.4em; text-align:right; flex:none; }
+  .why { font-size:14px; background:#07111f; border-radius:9px; padding:6px 10px; margin-top:5px; } .why b { color:var(--dim); font-weight:700; }
+  .ask { font-size:22px; font-weight:900; color:var(--yel); margin:0 0 8px; }
+  .modal { position:fixed; inset:0; background:#02060cee; z-index:30; display:grid; place-items:center; padding:20px; } .qr { background:#fff; color:#111; border-radius:20px; padding:26px; text-align:center; max-width:92vw; } .qr #qrc { display:inline-block; } .qr .url { font-size:22px; font-weight:800; word-break:break-all; margin-top:12px; }
+  .gate { max-width:360px; margin:16vh auto; text-align:center; } .gate input { width:100%; padding:14px; border-radius:12px; border:2px solid var(--line); background:#07111f; color:var(--txt); font-size:22px; text-align:center; }
+  .scroll { max-height:70vh; overflow:auto; }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="book.css"></head>
+<body>
+<div id="defs"></div>
+<div id="app"></div>
+<div id="modal"></div>
+<script src="shared.js"></script>
+<script src="story.js"></script>
+<script src="diplo.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const W = window.WR, $ = s => document.querySelector(s), esc = W.esc;
+  document.getElementById('defs').innerHTML = W.mapDefs();
+  let store, state = {}, all = {}, rooms = {}, tab = 'p1', online = true, armed = false, reveal = false;
+
+  /* 암호 */
+  if (sessionStorage.getItem('wrT') !== '1') {
+    await new Promise(res => {
+      $('#app').innerHTML = `<div class="gate card"><h2>진행판 암호</h2><input id="pw" type="password" autofocus><button class="btn pri" id="unlock">확인</button><p class="dim" id="msg">암호를 입력하고 확인을 눌러 주세요.</p></div>`;
+      $('#unlock').onclick=()=>$('#pw').onkeydown({key:'Enter'});
+      const sha = async v => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v.trim())))].map(x => x.toString(16).padStart(2, '0')).join('');
+      $('#pw').onkeydown = async e => { if (e.key !== 'Enter') return; if (await sha($('#pw').value) === W.TEACHER_CODE) { sessionStorage.setItem('wrT', '1'); res(); } else { $('#msg').textContent = '암호가 달라요'; $('#pw').value = ''; } };
+    });
+  }
+  const studentURL = () => location.href.replace(/teacher\.html.*$/, '') + 'index.html';
+  const list = () => Object.keys(all).map(k => Object.assign({ id: k }, all[k])).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+  const phase = () => state.phase || 'lobby';
+
+  function header() {
+    const ph = phase();
+    return `<div class="top"><h1> 세계 분쟁 방탈출 · 진행판</h1>
+      <div class="seg">${[['lobby', '대기'], ['p1', '1차시 방탈출'], ['p2', '2차시 국제회의'], ['p3', '3차시 AI 배틀'], ['p4', '4차시 외교 배틀']].map(([k, t]) => `<button data-ph="${k}" class="${ph === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <button class="btn pri" id="qrBtn">${store.mode==='local'?'학생 화면 열기':'QR 띄우기'}</button>
+      <span class="dim">${store.mode === 'firebase' ? (online ? ' 연결됨' : ' 연결 끊김') : ' 체험 모드(이 브라우저만)'} · 입장 ${list().length}팀</span>
+      <span style="margin-left:auto"></span>
+      <div class="seg"><button data-tab="p1" class="${tab === 'p1' ? 'on' : ''}">방탈출 현황</button><button data-tab="p2" class="${tab === 'p2' ? 'on' : ''}">국제회의장</button><button data-tab="p3" class="${tab === 'p3' ? 'on' : ''}">AI 배틀</button><button data-tab="p4" class="${tab === 'p4' ? 'on' : ''}">외교 배틀</button><button data-tab="tool" class="${tab === 'tool' ? 'on' : ''}">기록</button></div></div>`;
+  }
+
+  function p1HTML() {
+    const L = list(), count = { kr: 0 }; W.CONFLICTS.forEach(c => count[c.id] = 0);
+    L.forEach(p => { Object.keys(p.solved || {}).forEach(k => { if (count[k] != null) count[k]++; }); if (p.fin && p.fin.done) count.kr++; });
+    const total = W.CONFLICTS.length, kw = [...W.KEYWORD];
+    const rows = L.slice().sort((a, b) => W.solvedCount(b) - W.solvedCount(a)).map(p => {
+      const cur = p.cur ? (W.cById(p.cur) || {}).short : '';
+      return `<tr><td><b>${esc(p.name)}</b>${p.mate ? `<br><span class="dim">+ ${esc(p.mate)}</span>` : ''}</td>
+        <td>${p.gate ? '<span class="tag grn">통과</span>' : '<span class="tag">브리핑</span>'}</td>
+        <td><span class="pips">${W.CONFLICTS.map((c, i) => `<i class="${p.solved && p.solved[c.id] ? 'on' : ''}" title="${c.short}">${p.solved && p.solved[c.id] ? kw[i] : ''}</i>`).join('')}</span> ${W.solvedCount(p)}/${total}</td>
+        <td>${p.fin && p.fin.done ? '<span class="tag grn"> 탈출</span>' : cur ? `<span class="tag red">${cur}</span>` : '<span class="dim">지도</span>'}</td></tr>`;
+    }).join('');
+    const lines = L.filter(p => p.fin && p.fin.line).map(p => `<div class="why"><b>${esc(p.name)}</b> ${esc(p.fin.line)}</div>`).join('');
+    return `<div class="grid"><div>
+        <div class="card"><div class="stats"><div><span>입장</span><b class="stat">${L.length}</b></div><div><span>브리핑 통과</span><b class="stat">${L.filter(p => p.gate).length}</b></div><div><span>글자 8개 완성</span><b class="stat">${L.filter(p => W.solvedCount(p) >= total).length}</b></div><div><span>탈출 성공</span><b class="stat" style="color:var(--grn)">${count.kr}</b></div>
+          <div style="margin-left:auto;align-self:center"><button class="btn ${state.finalOpen ? 'on' : ''}" id="finalBtn">${state.finalOpen ? ' 한반도 방: 모두에게 열림' : ' 한반도 방 모두에게 열기'}</button></div></div>
+          ${W.worldSVG({ count, finalOpen: true })}
+          <p class="dim" style="margin:8px 0 0">숫자 = 그 방을 푼 팀 수. 시간이 부족하면 <b>한반도 방 모두에게 열기</b>를 누르면 글자를 다 못 모은 팀도 마지막 방에 들어갈 수 있어요.</p></div>
+        <div class="card" style="margin-top:14px"><p class="ask"> 우리는 어떻게 대응하면 좋을까?</p>${lines || '<p class="dim">한반도 방을 끝낸 팀의 한 줄이 여기에 모여요.</p>'}</div>
+      </div>
+      <div class="card scroll"><table><thead><tr><th>팀</th><th>0번 방</th><th>열쇠 글자</th><th>지금</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="dim">아직 입장한 팀이 없어요</td></tr>'}</tbody></table></div></div>`;
+  }
+
+  function p2HTML() {
+    const L = list(), ag = state.agenda || 'ru', c = W.cById(ag) || W.CONFLICTS[0];
+    const done = L.filter(p => p.act && p.act[c.id]).length, withRole = L.filter(p => p.role).length;
+    const boxes = W.ROLES.map(r => {
+      const mine = L.filter(p => p.role === r.id), acts = mine.filter(p => p.act && p.act[c.id]);
+      const traps = acts.reduce((s, p) => s + (p.act[c.id].trap || 0), 0), max = Math.max(1, ...r.acts.map(a => acts.filter(p => p.act[c.id].a === a.t).length));
+      return `<div class="rolebox" style="border-color:${r.c}"><h3 style="color:${r.c}">${r.e} ${r.name} <span class="dim" style="font-size:13px">${acts.length}/${mine.length}팀</span></h3>
+        ${r.acts.filter(a => a.ok).map(a => { const n = acts.filter(p => p.act[c.id].a === a.t).length; return `<div class="bar" style="color:${r.c}"><span class="n">${n}</span><span class="b" style="width:${n / max * 38}%"></span><span style="color:var(--txt);flex:1">${esc(a.t)}</span></div>`; }).join('')}
+        ${traps ? `<div class="dim" style="font-size:13px;margin-top:4px"> 할 수 없는 행동을 고른 횟수 ${traps}</div>` : ''}
+        ${acts.map(p => `<div class="why"><b>${esc(p.name)}</b> ${esc(p.act[c.id].why)}</div>`).join('')}</div>`;
+    }).join('');
+    const refs = L.filter(p => p.reflect).map(p => `<div class="why"><b>${esc(p.name)}${p.role ? ' · ' + W.rById(p.role).name : ''}</b> ${esc(p.reflect)}</div>`).join('');
+    return `<div class="card"><div class="stats" style="align-items:center"><div><span>역할 배정</span><b class="stat">${withRole}/${L.length}</b></div><div><span>이 안건 제출</span><b class="stat" style="color:var(--grn)">${done}</b></div>
+        <div style="flex:1;min-width:280px"><span class="dim" style="font-size:13px">긴급 안건 고르기 (누르면 학생 화면이 바뀌어요)</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${W.CONFLICTS.map(x => `<button class="btn ag ${x.id === c.id ? 'on' : ''}" data-id="${x.id}">${x.short}</button>`).join('')}</div></div></div>
+        <p style="margin:6px 0 0"><span class="tag red">긴급 안건</span> <b style="font-size:20px">${c.name}</b> <span class="dim">— ${c.who}</span></p></div>
+      <div class="roles" style="margin-top:14px">${boxes}</div>
+      <div class="card" style="margin-top:14px"><p class="ask"> ${W.REFLECT_Q}</p>${refs || '<p class="dim">학생들이 첫 안건을 제출한 뒤 쓰는 한 줄이 여기에 모여요.</p>'}</div>`;
+  }
+
+
+  function p3HTML() {
+    const L = list(), B3 = W.BATTLES;
+    const rank = L.map(p => ({ p, s: W.p3Total(p) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 5);
+    const col = b => {
+      const st = L.map(p => ({ p, s: (p.p3 || {})[b.id] })).filter(x => x.s && x.s.int && x.s.int.done), ko = st.filter(x => x.s.ko).length;
+      const claims = b.claims.map((c, i) => {
+        const rs = st.map(x => (x.s.r || [])[i]).filter(Boolean), miss = {};
+        rs.forEach(r => (r.wc || []).forEach(id => miss[id] = (miss[id] || 0) + 1));
+        const top = Object.keys(miss).sort((a, z) => miss[z] - miss[a])[0], tc = top && b.cards.find(x => x.id === top);
+        return `<div class="why"><b>주장 ${i + 1}</b> 반박 ${rs.length}팀 · 크리티컬 ${rs.filter(r => r.crit).length}${tc ? `<br><span class="dim">가장 많이 헷갈린 카드: 「${esc(tc.t)}」 ${miss[top]}번</span>` : ''}</div>`;
+      }).join('');
+      const best = [];
+      st.forEach(x => (x.s.r || []).forEach((r, i) => { if (r.crit) { const c = b.cards.find(y => y.id === r.c); best.push(`<div class="why"><b>${esc(x.p.name)} · 주장 ${i + 1}</b> 「${esc(c ? c.t : '')}」에 따르면, ${esc(r.line)}</div>`); } }));
+      return `<div class="card"><h3 style="margin:0 0 4px">배틀 ${b.order} · ${b.name} <span class="dim" style="font-size:13px">(AI = ${b.side} 입장)</span></h3>
+        <div class="stats" style="margin:6px 0"><div><span>시작</span><b class="stat" style="font-size:26px">${st.length}</b></div><div><span>KO</span><b class="stat" style="font-size:26px;color:var(--grn)">${ko}</b></div></div>
+        ${claims}<p class="ask" style="font-size:17px;margin:12px 0 4px"> 크리티컬 명반박</p>${best.slice(-8).reverse().join('') || '<p class="dim" style="margin:0">아직 없어요</p>'}</div>`;
+    };
+    const fins = L.filter(p => p.p3fin).map(p => `<div class="why"><b>${esc(p.name)}</b> ${esc(p.p3fin)}</div>`).join('');
+    return `<div class="card" style="margin-bottom:14px"><div class="stats" style="align-items:center;margin:0">
+        <div><span>입장</span><b class="stat">${L.length}</b></div><div><span>세 배틀 모두 KO</span><b class="stat" style="color:var(--grn)">${L.filter(p => B3.every(b => ((p.p3 || {})[b.id] || {}).ko)).length}</b></div>
+        <div style="flex:1;min-width:260px"><span class="dim" style="font-size:13px">점수 순위 (KO 100 · 크리티컬 30 · 잘못 고른 카드 −10)</span>
+        <div style="margin-top:4px">${rank.map((x, i) => `<span class="tag ${i ? '' : 'grn'}" style="font-size:14px;margin:2px">${i + 1}. ${esc(x.p.name)}${x.p.mate ? ' · ' + esc(x.p.mate) : ''} ${x.s}</span>`).join('') || '<span class="dim">아직 없어요</span>'}</div></div></div></div>
+      <div class="roles">${B3.map(col).join('')}</div>
+      <div class="card" style="margin-top:14px"><p class="ask"> ${W.P3_FINAL_Q}</p>${fins || '<p class="dim">세 배틀을 모두 이긴 팀의 생각이 여기에 모여요.</p>'}</div>`;
+  }
+
+  function toolHTML() {
+    return `<div class="card" style="max-width:720px"><h2 style="margin-top:0">기록</h2>
+      <p><button class="btn pri" id="csvBtn"> 엑셀(CSV)로 내려받기</button></p>
+      <p class="dim">팀별로 0번 방 통과, 방마다 푼 여부·오답 횟수, 한반도 방 한 줄, 역할, 안건별 행동과 이유, 마지막 생각, 3차시 배틀별 KO·점수·반박 세 줄, 4차시 외교 배틀 결과(합의한 안·점수·한 줄)가 들어 있어요.</p>
+      <hr style="border-color:var(--line)">
+      <p><button class="btn danger" id="resetBtn">${armed ? '정말 지울까요? 한 번 더 누르면 지워져요' : ' 기록 지우기 (반이 바뀔 때)'}</button></p>
+      <p class="dim">모든 팀의 기록이 지워지고 학생 화면은 입장 화면으로 돌아가요. 1차시와 2차시 사이에는 지우지 마세요 — 같은 이름으로 들어오면 이어집니다.</p>
+      <hr style="border-color:var(--line)">
+      <p class="dim">학생 주소: <b style="color:var(--txt)">${esc(studentURL())}</b><br>혼자 하기(결석생·복습): <b style="color:var(--txt)">${esc(studentURL())}?solo=1</b></p></div>`;
+  }
+
+  function csv() {
+    const q = v => '"' + String(v ?? '').replace(/^\s*[=+@-]/, m => "'"+m).replace(/"/g, '""') + '"';
+    const head = ['이름', '짝', '0번방', '0번방 오답'].concat(W.CONFLICTS.flatMap(c => [c.short, c.short + ' 오답']), ['글자 수', '한반도 완료', '한반도 한 줄', '몸풀기 오답', '역할'], W.CONFLICTS.flatMap(c => [c.short + ' 행동', c.short + ' 이유', c.short + ' 함정']), ['마지막 생각'], W.BATTLES.flatMap(b => [b.name + ' KO', b.name + ' 점수', b.name + ' 속마음 오답', b.name + ' 반박1', b.name + ' 반박2', b.name + ' 반박3']), ['3차시 총점', '3차시 마지막 생각', '외교 배틀 기록']);
+    const rows = list().map(p => [p.name, p.mate, p.gate ? 'O' : '', p.gateWrong ?? ''].concat(
+      W.CONFLICTS.flatMap(c => p.solved && p.solved[c.id] ? ['O', p.solved[c.id].w ?? 0] : ['', '']),
+      [W.solvedCount(p), p.fin && p.fin.done ? 'O' : '', p.fin && p.fin.line, p.warm ? p.warm.w : '', p.role ? W.rById(p.role).name : ''],
+      W.CONFLICTS.flatMap(c => p.act && p.act[c.id] ? [p.act[c.id].a, p.act[c.id].why, p.act[c.id].trap || 0] : ['', '', '']), [p.reflect],
+      W.BATTLES.flatMap(b => { const st = (p.p3 || {})[b.id] || {}, r = st.r || []; return [st.ko ? 'O' : '', st.int ? Math.max(0, W.p3Score(st)) : '', st.int ? st.int.w || 0 : ''].concat([0, 1, 2].map(i => r[i] ? (r[i].crit ? '[크리티컬] ' : '') + r[i].line + (r[i].w ? ` (오답 ${r[i].w})` : '') : '')); }),
+      [W.p3Total(p) || '', p.p3fin, Object.values(p.p4 || {}).map(x => { const c = window.DIPLO.caseById(x.case), S = c && c.sols.find(y => y.id === x.sol); return `[${c ? c.name : x.case}·${x.country}${x.vsBot ? '·컴퓨터' : ''}] ${x.agree ? '합의: ' + (S ? S.t : '') : '합의 실패'} / ${x.total}점${x.line ? ' / ' + x.line : ''}`; }).join(' ㅣ ')]));
+    const blob = new Blob(['﻿' + [head].concat(rows).map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '세계분쟁방탈출_기록.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function showQR() {
+    const url = studentURL();
+    $('#modal').innerHTML = `<div class="modal" id="qrM"><div class="qr"><div id="qrc"></div><div class="url">${esc(url)}</div><p style="margin:10px 0 0;color:#555">화면을 누르면 닫혀요</p></div></div>`;
+    $('#qrM').onclick = () => $('#modal').innerHTML = '';
+    const draw = () => { try { new QRCode($('#qrc'), { text: url, width: 380, height: 380 }); } catch (e) { } };
+    if (window.QRCode) draw(); else { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js'; s.onload = draw; s.onerror = () => { $('#qrc').textContent = '(QR을 만들지 못했어요 — 아래 주소를 알려 주세요)'; }; document.head.appendChild(s); }
+  }
+
+  let pending = false;
+  function render() {
+    if (pending) return; pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      const sc = document.querySelector('.scroll'), top = sc ? sc.scrollTop : 0;
+      $('#app').innerHTML = header() + `<div class="wrap">${tab === 'p1' ? p1HTML() : tab === 'p2' ? p2HTML() : tab === 'p3' ? p3HTML() : tab === 'p4' ? window.DIPLO.teacherHTML(rooms, state, reveal) : toolHTML()}</div>`;
+      const sc2 = document.querySelector('.scroll'); if (sc2) sc2.scrollTop = top;
+      document.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { const ph = b.dataset.ph; store.setState({ phase: ph }); if (ph === 'p1' || ph === 'p2' || ph === 'p3' || ph === 'p4') tab = ph; armed = false; render(); });
+      document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; armed = false; render(); });
+      document.querySelectorAll('.ag').forEach(b => b.onclick = () => store.setState({ agenda: b.dataset.id }));
+      $('#qrBtn').onclick = store.mode==='local' ? ()=>window.open(studentURL(),'_blank','noopener') : showQR;
+      const on = (s, f) => { const e = $(s); if (e) e.onclick = f; };
+      on('#finalBtn', () => store.setState({ finalOpen: !state.finalOpen }));
+      on('#dpOpen', () => store.setState({ dOpen: state.dOpen === 'all' ? 'main' : 'all' }));
+      on('#dpReveal', () => { reveal = !reveal; render(); });
+      document.querySelectorAll('.dpStory').forEach(b => b.onclick = () => window.DIPLO.storyOverlay(b.dataset.id));
+      on('#csvBtn', csv);
+      on('#resetBtn', async () => { if (!armed) { armed = true; render(); return; } armed = false; await store.clearPlayers(); await store.clearRooms(); reveal = false; await store.setState({ phase: 'lobby', finalOpen: false, agenda: 'ru', dOpen: 'main' }); render(); });
+    });
+  }
+
+  store = await W.makeStore(ok => { if (online !== ok) { online = ok; render(); } });
+  store.onState(s => { state = s || {}; render(); });
+  store.onPlayers(a => { all = a || {}; render(); });
+  store.onRooms(r => { rooms = r || {}; if (tab === 'p4') render(); });
+  render();
+})();
+</script>
+</body>
+</html>
