@@ -182,7 +182,7 @@
   .sheetwrap .pc { width:min(680px, 100%); margin-bottom:max(12px, env(safe-area-inset-bottom)); }
   @media (prefers-reduced-motion: reduce) { .rise, .sheetin, .stage .bot.hit, .ccard, .ev, .crit, .ccard.now { animation:none !important; transition:none !important; } }
 </style>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;800&display=swap" rel="stylesheet">
 <style>
 .shelf{max-width:1040px;margin:auto;padding:4vh 20px;color:#efe6d4;word-break:keep-all}
 .shelf h1{font:800 clamp(28px,4vw,44px) serif;margin:8px 0 24px}
@@ -195,14 +195,17 @@
 .shelf small{font-weight:bold;letter-spacing:.09em;color:#a2462d}.shelf>small{color:#efbe6a}
 .shelf p{color:#abc0d3;font-size:14px}
 @media(max-width:620px){.shelf>div{grid-template-columns:1fr;gap:12px}.shelf button{display:grid;grid-template-columns:28% 1fr}.shelf img{height:100%}.shelf span{padding:12px;font-size:14px}}
-</style><link rel="stylesheet" href="book.css"></head>
+</style><link rel="stylesheet" href="book.css?v=20261229b"><link rel="stylesheet" href="full.css?v=20261229b"></head>
 <body>
 <div id="defs"></div>
+<img id="bg" alt="">
+<button id="fold" aria-label="메뉴 열고 닫기">▼</button>
+<button id="fs">전체화면</button>
 <div id="app"><div class="wrap"><div class="card center">불러오는 중…</div></div></div>
 <div id="modal"></div>
-<script src="shared.js"></script>
-<script src="story.js"></script>
-<script src="diplo.js"></script>
+<script src="shared.js?v=20261229b"></script>
+<script src="story.js?v=20261229b"></script>
+<script src="diplo.js?v=20261229b"></script>
 <script>
 (async function () {
   'use strict';
@@ -222,6 +225,12 @@
   const finalOpen = () => nSolved() >= W.CONFLICTS.length || !!state.finalOpen;
   const teamName = () => esc(me.name) + (me.mate ? ' · ' + esc(me.mate) : '');
 
+  /* ───── 화면마다 배경 그림을 끝까지 채움 ───── */
+  function setBg(art, scr) { const b = $('#bg'), u = Book.img(art); if (b.getAttribute('src') !== u) b.src = u; if (document.body.dataset.scr !== scr) { document.body.dataset.scr = scr; document.body.classList.remove('menu'); window.scrollTo(0, 0); } }
+  { const D = document, E = D.documentElement, on = E.requestFullscreen || E.webkitRequestFullscreen, off = D.exitFullscreen || D.webkitExitFullscreen, is = () => D.fullscreenElement || D.webkitFullscreenElement, b = $('#fs');
+    if (!on) b.remove(); else { b.onclick = () => { const r = is() ? off.call(D) : on.call(E); if (r && r.catch) r.catch(() => { }); }; const t = () => b.textContent = is() ? '작게 보기' : '전체화면'; D.addEventListener('fullscreenchange', t); D.addEventListener('webkitfullscreenchange', t); } }
+  $('#fold').onclick = () => { $('#fold').textContent = document.body.classList.toggle('menu') ? '▲' : '▼'; };
+
   function topbar(extra) {
     const kw = [...W.KEYWORD];
     return `<div class="top"><span class="who">${teamName()}</span>${SOLO ? '<span class="tag yel">혼자 하기</span>' : `<span class="conn">${online ? '' : ' 연결 끊김'}</span>`}
@@ -235,16 +244,16 @@
 
   /* ───── 입장 ───── */
   function viewJoin() {
+    setBg('desk', 'join');
     $('#app').innerHTML = `<div class="wrap"><div class="card center pop">
       ${Book.j(0)}
       <h1>세계 분쟁 방탈출</h1>
       <p class="sub">분쟁의 원인을 찾고, 각 나라의 입장에서 평화로운 해결책을 제안해 보자.</p>
-      <label class="sub" for="nm">수업용 별명 또는 번호 (예시 20312)</label>
+      <label class="sub" for="nm">수업용 별명 또는 번호</label>
       <input id="nm" maxlength="20" autocomplete="off" value="${esc(localStorage.getItem(LS + 'name') || '')}">
-      <label class="sub" for="mt" style="display:block;margin-top:10px">짝 별명 (한 기기를 같이 쓸 때만)</label>
+      <label class="sub" for="mt" style="display:block;margin-top:10px">짝이랑 같이 쓰면 짝 별명도</label>
       <input id="mt" maxlength="20" autocomplete="off" value="${esc(localStorage.getItem(LS + 'mate') || '')}">
       <button class="btn wide" id="go" style="margin-top:16px">수업 입장</button>${!W.hasKey ? '<button class="btn wide yel" style="margin-top:12px" id="preview">혼자 바로 체험하기</button>' : ''}
-      <p class="sub" style="margin-bottom:0">튕기거나 새로고침해도 같은 이름으로 들어오면 이어서 할 수 있어요.${SOLO ? '<br><b>혼자 하기 모드</b> — 기록은 이 기기에만 남아요.' : W.hasKey ? '' : '<br>(체험 모드: 이 브라우저의 탭끼리만 연결돼요)'}</p>
     </div></div>`;
     const go = async () => {
       const name = $('#nm').value.trim().replace(/\s+/g, ' '), mate = $('#mt').value.trim();
@@ -269,20 +278,23 @@
 
   /* ───── 대기 / 혼자 하기 고르기 ───── */
   function viewLobby() {
+    setBg('t0-1', 'lobby');
     $('#app').innerHTML = topbar() + `<div class="wrap"><div class="card center pop" style="text-align:center">
       ${Book.j(0)}<h2>입장 완료!</h2><p><b>${teamName()}</b> 요원, 작전실에서 대기 중…</p>
       <p class="sub blink">선생님이 시작하면 화면이 자동으로 바뀝니다</p></div></div>`;
     bindTop();
   }
   function viewPick() {
+    setBg('t0-5', 'pick');
     const items = [['세계 분쟁 방탈출','사라진 여덟 글자를 찾아 편지를 복원해 봐.','desk'],['국제회의 룰렛','내 역할로 할 수 있는 행동을 선택해 봐.','scs-3'],['AI 외교관을 이겨라','주장의 허점을 찾아 근거로 반박해 봐.','t1-0'],['외교 배틀','그림책을 읽고 컴퓨터와 협상해 봐.','kash-7']];
-    $('#app').innerHTML=topbar()+`<main class="shelf"><small>중학교 사회 Ⅱ　/　국제 사회와 한반도</small><h1>${Book.j(0)} 세계 분쟁과 평화</h1><div>${items.map(([title,desc,img],i)=>`<button id="p${i+1}"><img src="${window.artURL('img/'+img+'.webp')}" alt=""><span><small>0${i+1} 차시</small><strong>${title}</strong>${desc}</span></button>`).join('')}</div><p>이 브라우저에 진행 기록이 저장돼요.</p></main>`;
+    $('#app').innerHTML=topbar()+`<main class="shelf"><small>중학교 사회 Ⅱ　/　국제 사회와 한반도</small><h1>${Book.j(0)} 세계 분쟁과 평화</h1><div>${items.map(([title,desc,img],i)=>`<button id="p${i+1}"><img src="${window.artURL('img/'+img+'.webp')}" alt=""><span><small>0${i+1} 차시</small><strong>${title}</strong>${desc}</span></button>`).join('')}</div></main>`;
     bindTop(); $('#p1').onclick = () => { ui.soloPhase = 'p1'; render(); }; $('#p2').onclick = () => { ui.soloPhase = 'p2'; render(); }; $('#p3').onclick = () => { ui.soloPhase = 'p3'; render(); }; $('#p4').onclick = () => { ui.soloPhase = 'p4'; render(); };
   }
 
   /* ───── 1차시 · 0번 방 ───── */
   function viewGate() {
     const F = Book.pro, Q = W.GATE_QUIZ;
+    setBg(ui.gate < F.length ? F[ui.gate][0] : ['scs-3', 't0-2', 't0-4'][ui.gq], 'gate');
     let h = topbar() + `<div class="wrap"><div class="card center pop">`;
     if (ui.gate < F.length) {
       const [art,title,line]=F[ui.gate];
@@ -318,13 +330,14 @@
   function viewMap() {
     const solved = {}; Object.keys(me.solved || {}).forEach(k => solved[k] = true);
     const n = nSolved(), total = W.CONFLICTS.length, fin = me.fin && me.fin.done;
+    setBg('desk', 'map');
     
     $('#app').innerHTML = topbar('keys') + `<div class="wrap mission">
       <div class="missionHead">${Book.j(fin||n===8?3:n?2:0)}<div><h2>${fin?'편지를 복원했어!':n===8?'여덟 글자를 모두 찾았어!':'사라진 여덟 글자　'+n+' / 8'}</h2><p>${fin?'평화는 함께 만든다':me.letter?'이제 한반도 이야기를 읽어 보자.':n===8?'편지의 마지막 문장을 맞춰 보자.':finalOpen()?'한반도 방이 열렸어.':n?'불꽃이 남은 곳에 다음 단서가 있어.':'첫 번째 단서는 어디에 있을까? 불꽃을 눌러 봐.'}</p></div>${finalOpen()?'<button data-id="kr" class="btn yel finalGo wr-spot">한반도 열기</button>':''}</div>
       <div class="mapbox">${W.worldSVG({ solved, finalOpen: finalOpen(), finalDone: fin })}</div>
-      <div class="paths">${W.CONFLICTS.map((c,i)=>`<button class="wr-spot ${solved[c.id]?'done':''}" data-id="${c.id}"><img src="${Book.img(Book.files[c.id][0][0])}" alt="">${solved[c.id]?W.KEYWORD[i]+' · ':i+1+'. '}${c.short}</button>`).join('')}</div>
-      ${fin ? `<div class="card" style="margin-top:14px">${summaryHTML()}</div>` : ''}
+      <div class="paths">${W.CONFLICTS.map((c,i)=>`<button class="wr-spot ${solved[c.id]?'done':''}" data-id="${c.id}"><img src="${Book.img(Book.files[c.id][0][0])}" alt=""><b>${solved[c.id]?W.KEYWORD[i]+' · ':i+1+'. '}${c.short}</b></button>`).join('')}</div>
     </div>`;
+    $('.mission .wr-map').setAttribute('viewBox', '140 14 880 440');
     bindTop();
     document.querySelectorAll('.wr-spot').forEach(g => { const f = () => openRoom(g.dataset.id); g.onclick = f; g.onkeydown = e => { if (e.key === 'Enter') f(); }; });
   }
@@ -360,7 +373,7 @@
     }
     ui.page=0;ui.usedHint=false;ui.returnTo=0;
     if (id === 'kr') {
-      if (!finalOpen()) { Snd.bad(); toast(` 열쇠 글자 8개가 필요해 (지금 ${nSolved()}개)`); return; }
+      if (!finalOpen()) { Snd.bad(); toast(` 열쇠 글자 8개가 필요해 · 지금 ${nSolved()}개`); return; }
       ui.room = 'kr'; ui.step = me.fin && me.fin.done ? 9 : 0; ui.wrong = 0; ui.hint = false; ui.fb = null; ui.opts = null; Snd.key();
     } else {
       const c = W.cById(id); if (!c) return;
@@ -386,15 +399,15 @@
       const pages=Book.files[id],p=ui.page,[art,line]=pages[p];
       $('#modal').innerHTML=Book.panel(art,line,'j-'+[1,2,0][p],c.name,
        `<small>${p+1} / ${pages.length}</small>${p?'<button id="prior">이전</button>':''}<button id="toQuiz">${p<pages.length-1?'다음':ui.returnTo?'문제로 돌아가기':'단서 확인하기'}</button>`,
-       `<button id="place">지도 보기</button><button id="xBtn">닫기</button><div class="chart">${W.zoomSVG(c,false)}</div>`);
-      $('#place').onclick=()=>{$('#place').textContent=$('.frame').classList.toggle('geo')?'이야기로':'지도 보기'};
+       `<button id="place">지도 크게</button><button id="xBtn">닫기</button><div class="chart">${W.zoomSVG(c,false)}</div>`);
+      $('#place').onclick=()=>{$('#place').textContent=$('.frame').classList.toggle('geo')?'이야기로':'지도 크게'};
       $('#xBtn').onclick=()=>{closeModal();render()};
       if(p)$('#prior').onclick=()=>{ui.page--;renderRoom()};
       $('#toQuiz').onclick=()=>{Snd.tap();if(p<pages.length-1)ui.page++;else {ui.step=ui.returnTo||1;ui.fb=null;}renderRoom()};return;
     }
     else if (ui.step === 1) body = quizHTML(c.q1, 'input') + `<button class="btn ghost" id="toFile" style="margin-top:10px"> 이야기 다시 읽기</button>`;
     else if (ui.step === 2) body = quizHTML(c.q2, 'choice') + `<button class="btn ghost" id="toFile" style="margin-top:10px"> 이야기 다시 읽기</button>`;
-    else if (ui.step === 3 && isK) body = `<div class="qbox"><div class="q"> ${c.essay}</div><textarea id="essay" rows="3" maxlength="150" placeholder="예) 독도에 대한 정확한 자료를 외국어로 만들어 알린다"></textarea>
+    else if (ui.step === 3 && isK) body = `<div class="qbox"><div class="q"> ${c.essay}</div><textarea id="essay" rows="3" maxlength="150" placeholder="예: 독도에 대한 정확한 자료를 외국어로 만들어 알린다"></textarea>
         <button class="btn wide yel" id="fin" style="margin-top:12px">제출하고 탈출하기 </button></div>`;
     else if(ui.step===8){
       const n=nSolved(),next=W.CONFLICTS.slice(idx+1).concat(W.CONFLICTS.slice(0,idx)).find(k=>!me.solved[k.id]);
@@ -408,7 +421,7 @@
         <p class="sub">내가 쓴 대응: “${esc(me.fin && me.fin.line || '')}”</p></div>${summaryHTML()}<button class="btn wide" id="closeBtn" style="margin-top:14px">지도로 돌아가기</button>`;
     else body = `<img class="cover" src="${Book.img(Book.files[id][0][0])}" alt=""><button id="toFile" class="btn wide">이야기 다시 읽기</button>` + `<p style="margin-top:12px">${c.tags.map(t => `<span class="tag">${t}</span>`).join(' ')} <span class="tag grn">조사 완료</span></p><button class="btn wide" id="closeBtn" style="margin-top:6px">지도로 돌아가기</button>`;
 
-    $('#modal').innerHTML = `<div class="modal"><div class="file pop"><header class="${isK ? 'kr' : ''}"><span class="mono tag ${isK ? 'yel' : 'red'}">${isK ? 'FINAL' : 'CASE ' + (idx + 1)}</span><h2>${c.name}</h2><button class="iconbtn" style="width:auto;padding:0 10px;color:white" id="xBtn" aria-label="닫기">닫기</button></header><div class="body">${[1,2,3].includes(ui.step)?Book.j(ui.fb?1:2):''}${body}</div></div></div>`;
+    $('#modal').innerHTML = `<div class="modal full" style="background-image:url('${Book.img(Book.files[id][ui.step === 2 ? 1 : ui.step === 3 ? 2 : 0][0])}')"><div class="file pop s${ui.step}"><header class="${isK ? 'kr' : ''}"><span class="mono tag ${isK ? 'yel' : 'red'}">${isK ? 'FINAL' : 'CASE ' + (idx + 1)}</span><h2>${c.name}</h2><button class="iconbtn" style="width:auto;padding:0 10px;color:white" id="xBtn" aria-label="닫기">닫기</button></header><div class="body">${[1,2,3].includes(ui.step)?Book.j(ui.fb?1:2):''}${body}</div></div></div>`;
     const on = (s, f) => { const e = $(s); if (e) e.onclick = f; };
     on('#xBtn', () => { closeModal(); render(); }); on('#closeBtn', () => { closeModal(); render(); });
     on('#toQuiz', () => { Snd.tap(); ui.step = 1; ui.fb = null; renderRoom(); });
@@ -449,6 +462,7 @@
   }
   function viewWarm() {
     const it = W.WARMUP[ui.warm];
+    setBg('t0-1', 'warm');
     $('#app').innerHTML = topbar() + `<div class="wrap"><div class="card center pop"><div class="mono tag yel">몸풀기 ${ui.warm + 1}/${W.WARMUP.length}</div>
       <h2 style="margin-top:.5em">국제 사회에서 활동하는 주인공들 — <span style="color:var(--cyan)">누구일까?</span></h2>
       <div class="qbox"><div class="q" style="text-align:center;font-size:21px">${it.x}</div>
@@ -469,6 +483,7 @@
   }
   function viewRoulette() {
     const N = W.ROLES.length, seg = 360 / N;
+    setBg('t0-1', 'roulette');
     const grad = W.ROLES.map((r, i) => `${r.c} ${i * seg}deg ${(i + 1) * seg}deg`).join(',');
     $('#app').innerHTML = topbar() + `<div class="wrap"><div class="card center pop" style="text-align:center"><div class="mono tag yel">역할 배정</div><h2 style="margin-top:.4em">룰렛을 돌려라! 나는 누가 될까?</h2>
       <div class="wheelwrap"><div class="pin"></div><div class="wheel" id="wheel" style="background:conic-gradient(${grad})">
@@ -485,30 +500,32 @@
   }
   function roleCardHTML(r) {
     return `<div class="rolecard" style="border-color:${r.c}"><div class="row"><div class="e">${r.e}</div><div><div class="sub">나의 역할</div><h2 style="margin:0;color:${r.c}">${r.name}</h2></div></div>
-      <p style="margin:.7em 0 .3em">${r.desc}</p><p class="sub" style="margin:0">예) ${r.ex}</p>
+      <p style="margin:.7em 0 .3em">${r.desc}</p><p class="sub" style="margin:0">예: ${r.ex}</p>
       <div class="two"><div><b> 가진 힘</b>${r.power}</div><div><b> 한계</b>${r.limit}</div></div></div>`;
   }
   function viewRole() {
     const r = W.rById(me.role);
+    setBg('scs-3', 'role');
     $('#app').innerHTML = topbar() + `<div class="wrap"><div class="center pop">${roleCardHTML(r)}<button class="btn wide" id="enter" style="margin-top:14px">국제회의장 입장 </button></div></div>`;
     bindTop(); $('#enter').onclick = async () => { Snd.tap(); await save({ roleSeen: true }); render(); };
   }
   function viewAgenda() {
     const r = W.rById(me.role), ag = SOLO ? (ui.agenda || 'ru') : (state.agenda || 'ru'), c = W.cById(ag) || W.CONFLICTS[0];
     const done = me.act && me.act[c.id];
+    setBg(Book.files[c.id][0][0], 'agenda');
     if (ui.agFor !== c.id) { ui.agFor = c.id; ui.acts = W.shuffle(r.acts.map(a => Object.assign({}, a))); ui.pick = null; ui.fb = null; ui.trap = 0; }
-    let h = topbar() + `<div class="wrap"><div class="center" style="max-width:680px">
+    let h = topbar() + `<div class="wrap"><div class="agenda">
       <div class="row" style="margin-bottom:8px"><span class="mono tag red blink">● 긴급 안건</span><b>${c.name}</b>
       <span class="tag" style="margin-left:auto;border-color:${r.c};color:${r.c}">${r.e} ${r.name}</span></div>
       <div class="card" style="padding:14px"><img class="cover" alt="" src="${Book.img(Book.files[c.id][0][0])}"><p style="margin:.6em 0 0"><b>${c.who}</b> — ${c.file[1] || c.file[0]}</p>
       <details style="margin-top:6px"><summary class="sub">내 역할 카드 다시 보기</summary><div style="margin-top:8px">${roleCardHTML(r)}</div></details></div>`;
     if (done) {
-      h += `<div class="card pop" style="margin-top:12px"><span class="tag grn">제출 완료</span><h3 style="margin-top:.5em">${r.e} ${r.name}(으)로서 나는…</h3>
+      h += `<div class="card pop" style="margin-top:12px"><span class="tag grn">제출 완료</span><h3 style="margin-top:.5em">${r.e} ${r.name}의 선택</h3>
         <p style="font-weight:800;font-size:19px;margin:.3em 0">“${esc(done.a)}”</p><p class="sub" style="margin:0">이유: ${esc(done.why)}</p></div>`;
       if (!me.reflect) h += `<div class="card" style="margin-top:12px"><div class="q" style="font-weight:800;font-size:19px"> ${W.REFLECT_Q}</div><textarea id="ref" rows="3" maxlength="150" style="margin-top:10px" placeholder="내 생각을 한 줄로"></textarea><button class="btn wide" id="refBtn" style="margin-top:10px">생각 보내기</button></div>`;
       else h += `<div class="card" style="margin-top:12px;text-align:center"><p class="sub blink" style="margin:0">${SOLO ? '아래에서 다른 안건을 골라 볼 수 있어' : '스크린의 국제회의장을 보자 — 다음 안건이 열리면 화면이 바뀝니다'}</p></div>`;
     } else {
-      h += `<div class="qbox" style="margin-top:12px"><div class="q">${r.e} ${r.name}인 나는 무엇을 할 수 있을까? <span class="sub">(하나 고르기 — 내가 할 수 없는 행동도 섞여 있어!)</span></div>
+      h += `<div class="qbox" style="margin-top:12px"><div class="q">${r.e} ${r.name}인 나는 무엇을 할 수 있을까?</div>
         <div class="opts">${ui.acts.map((a, i) => `<button class="opt ${a.x ? 'no' : ''} ${ui.pick === i ? 'sel' : ''}" data-i="${i}" ${a.x ? 'disabled' : ''}>${esc(a.t)}</button>`).join('')}</div>
         ${ui.fb ? `<div class="fb bad"> ${ui.fb}</div>` : ''}
         ${ui.pick != null ? `<label class="sub" for="why" style="display:block;margin-top:12px">왜 이 행동을 골랐어? 이 행동이 분쟁 해결에 어떤 도움이 될까?</label><textarea id="why" rows="3" maxlength="150">${esc(ui.why || '')}</textarea><button class="btn wide yel" id="send" style="margin-top:10px">회의장에 제출</button>` : ''}</div>`;
@@ -611,13 +628,13 @@
   function enter(key) { R = key !== ui.screen ? 'rise' : ''; ui.screen = key; }
   function viewP3() { return ui.b ? viewBattle() : viewP3Lobby(); }
   function viewP3Lobby() {
-    enter('lobby');
+    enter('lobby'); setBg('scs-3', 'p3lobby');
     const all3 = W.BATTLES.every(b => p3Of(b.id).ko), total = W.p3Total(me);
-    let h = topbar() + `<div class="wrap" style="max-width:980px">
+    let h = topbar() + `<div class="wrap p3l">
       <div class="row" style="justify-content:space-between;margin:4px 2px 0"><div><div class="plabel" style="color:#e9d7b4">3차시 · 국제 사회와 한반도</div>
       <h1 style="margin:.15em 0;color:var(--core)">AI 외교관을 이겨라</h1></div><div class="pc" style="padding:10px 16px;text-align:center"><div class="plabel">내 점수</div><b style="font-size:26px">${total}</b></div></div>
       <div class="pc note ${R}" style="margin-top:14px"><b>규칙은 딱 세 개!</b><ol style="margin:.4em 0 0;padding-left:1.2em;line-height:1.7">
-        <li><b>속마음 읽기</b> — 상대가 <u>왜</u> 이런 주장을 하는지 먼저 이해해. (이해 ≠ 동의!)</li>
+        <li><b>속마음 읽기</b> — 상대가 <u>왜</u> 이런 주장을 하는지 먼저 이해해.</li>
         <li><b>근거 카드로 반박</b> — 국제법·판결·역사 기록만 AI에게 통해.</li>
         <li><b>감정은 효과 없음</b> — 욕이나 "그냥 싫어"는 국제 사회에서 힘이 없어.</li></ol></div>
       <div class="dossiers">${W.BATTLES.map((b, i) => { const st = p3Of(b.id), n = (st.r || []).length;
@@ -641,8 +658,9 @@
 
   function viewBattle() {
     const B = W.bById(ui.b), st = p3Of(B.id), round = (st.r || []).length;
+    setBg({ scs: 'scs-3', ru: 't1-0', dokdo: 't2-4' }[B.id], 'battle');
     const back = `<button class="pbtn" id="toLobby" style="min-height:44px;padding:8px 14px;font-size:15px">← 회의장 로비</button>`;
-    let h = topbar() + `<div class="wrap" style="max-width:980px"><div class="row" style="justify-content:space-between;margin-bottom:12px">${back}<span class="plabel" style="color:#e9d7b4">배틀 ${B.order} · ${B.name}</span></div>`;
+    let h = topbar() + `<div class="wrap battle"><div class="row bhead" style="justify-content:space-between">${back}<span class="plabel" style="color:#e9d7b4">배틀 ${B.order} · ${B.name}</span></div>`;
     let after = () => { };
     const st0 = p3Of(B.id);
     enter(B.id + ':' + (st0.ko && !ui.after ? 'ko' : ui.bview || 'x') + ':' + (st0.r || []).length + ':' + (ui.after ? 'A' : '') + ':' + (ui.botMsg || ''));
@@ -651,7 +669,7 @@
       const next = W.BATTLES.find(b => !p3Of(b.id).ko);
       h += stageHTML(B, st, { mood: 'ko', botCls: 'ko' }) + `<div class="pc ${R}" style="margin-top:18px;text-align:center">
         <span class="seal" style="font-size:28px;padding:6px 22px">KO!</span><h2 style="margin:.5em 0 .2em">${B.name} 배틀 승리</h2>
-        <div>${starsHTML(starsOf(st))} · <b>${Math.max(0, W.p3Score(st))}점</b> <span class="dimk">(크리티컬 ${st.r.filter(r => r.crit).length}번)</span></div>
+        <div>${starsHTML(starsOf(st))} · <b>${Math.max(0, W.p3Score(st))}점</b> · 크리티컬 ${st.r.filter(r => r.crit).length}번</div>
         <div style="text-align:left;margin-top:14px">${st.r.map((r, i) => { const c = B.cards.find(x => x.id === r.c); return `<div class="pc" style="margin-top:10px;padding:12px 14px"><div class="plabel">주장 ${i + 1} 반박 ${r.crit ? '· <span style="color:var(--accent)">크리티컬</span>' : ''}</div>「${esc(c ? c.t : '')}」에 따르면, ${esc(r.line)}</div>`; }).join('')}</div>
         <div class="pc note" style="margin-top:16px;text-align:left"><div class="plabel">생각해 보기</div><p style="margin:.4em 0 0">${B.after}</p></div>
         <div class="row" style="margin-top:16px">${next ? `<button class="pbtn primary" id="nextB" data-b="${next.id}" style="flex:1">다음 배틀: ${next.name} →</button>` : ''}<button class="pbtn" id="toLobby2" style="flex:1">회의장 로비로</button></div></div>`;
@@ -669,7 +687,7 @@
           <ul style="margin:.3em 0 0;padding-left:1.2em;line-height:1.8">${B.interests.filter(x => x.ok).map(x => `<li>${x.t}</li>`).join('')}</ul>
           <div class="pc note" style="margin-top:14px">${B.why}</div><button class="pbtn primary wide" id="toFight" style="margin-top:16px">반박 배틀 시작!</button></div>`;
       else h += `<div class="pc ${R}"><div class="plabel">1단계 · 속마음 읽기</div><h2 style="margin:.3em 0">${esc(B.side)}는 <u>왜</u> ${B.name}에 대해 이런 주장을 할까?</h2>
-          <p class="dimk" style="margin:0">해당하는 이익을 <b>모두</b> 골라 봐. (나라는 자기 나라의 이익을 먼저 생각해!)</p>
+          <p class="dimk" style="margin:0">해당하는 이익을 <b>모두</b> 골라 봐.</p>
           <div class="chips">${ui.intOpts.map((x, k) => `<button class="chip ${ui.intSel[k] ? 'on' : ''} ${ui.intBad[k] ? 'bad' : ''}" data-k="${k}">${x.t}</button>`).join('')}</div>
           ${ui.intFb ? `<p style="color:var(--accent);font-weight:800;margin:.8em 0 0">${ui.intFb}</p>` : ''}<button class="pbtn primary wide" id="intChk" style="margin-top:16px">확인</button></div>`;
       after = () => {
@@ -694,8 +712,8 @@
       if (A) h += `<button class="pbtn primary wide ${R}" id="goOn" style="margin-top:18px">${A.ko ? '결과 보기 →' : '다음 주장 듣기 →'}</button>`;
       else h += `<div class="plabel" style="color:#e9d7b4;margin-top:22px">2단계 · 근거 카드로 반박 — 이 주장을 깨뜨릴 카드를 골라</div>
         <div class="hand">${ui.hands[B.id].map((id, i) => { const c = B.cards.find(x => x.id === id); if (used.has(id)) return ''; return `<button class="ev ${R} ${ui.sel === id ? 'sel' : ''} ${ui.miss[id] ? 'miss' : ''}" style="animation-delay:${.05 * i}s" data-c="${id}" data-k="${c.kind}">
-          <div class="k">${iconSVG(c.kind)}${W.KIND[c.kind]}</div><h4>${c.t}</h4><p>${c.s}</p>${ui.sel === id ? `<p class="more">${c.x}</p>` : ''}</button>`; }).join('')}</div>
-        ${ui.sel ? `<div class="playbar"><button class="pbtn primary wide" id="play">「${B.cards.find(c => c.id === ui.sel).t}」로 반박하기!</button></div>` : ''}`;
+          <div class="k">${iconSVG(c.kind)}${W.KIND[c.kind]}</div><h4>${c.t}</h4><p>${c.s}</p></button>`; }).join('')}</div>
+        ${ui.sel ? `<div class="playbar pick"><p class="more pc">${B.cards.find(c => c.id === ui.sel).x}</p><button class="pbtn primary" id="play">이 카드로 반박!</button></div>` : ''}`;
       after = () => {
         const g = $('#goOn'); if (g) g.onclick = () => { Snd.flap(); ui.after = null; ui.botMsg = null; render(); window.scrollTo(0, 0); };
         if (A) {
@@ -723,8 +741,8 @@
     $('#modal').innerHTML = `<div class="sheetwrap" id="shw"><div class="pc sheetin"><div class="plabel">3단계 · 반박 한 줄 쓰기</div>
       <div class="pc" style="margin-top:10px;padding:10px 14px;font-size:15px"><b>AI의 주장</b> — ${claim.say}</div>
       <p style="font-size:19px;font-weight:800;margin:14px 0 8px">「${card.t}」에 따르면,</p>
-      <textarea id="rb" rows="3" maxlength="140" placeholder="예) ○○이기 때문에 당신의 주장은 틀렸어."></textarea>
-      <p class="dimk" style="font-size:14px;margin:6px 0 0">팁: 카드 속 핵심 단어(연도·문서 이름·결정 내용)를 넣으면 <b>크리티컬</b>!</p>
+      <textarea id="rb" rows="3" maxlength="140" placeholder="예: ○○이기 때문에 당신의 주장은 틀렸어."></textarea>
+      <p class="dimk" style="font-size:14px;margin:6px 0 0">팁: 카드 속 핵심 단어를 넣으면 <b>크리티컬</b>!</p>
       <div class="row" style="margin-top:14px"><button class="pbtn" id="rbX">다시 고를래</button><button class="pbtn primary" id="rbGo" style="flex:1">반박 날리기!</button></div></div></div>`;
     document.body.style.overflow = 'hidden';
     const close = () => { $('#modal').innerHTML = ''; document.body.style.overflow = ''; };
@@ -750,7 +768,7 @@
     if (ph === 'lobby') return viewLobby();
     if (ph === 'p2') return viewP2();
     if (ph === 'p3') return viewP3();
-    if (ph === 'p4') return window.DIPLO.view({ W, store, me, myId, save, topbar, bindTop, toast, Snd, state, SOLO, app: $('#app'), rerender: render });
+    if (ph === 'p4') return window.DIPLO.view({ W, store, me, myId, save, topbar, bindTop, toast, Snd, state, SOLO, setBg, app: $('#app'), rerender: render });
     if (!me.gate) return viewGate();
     return viewMap();
   }
