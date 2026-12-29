@@ -290,7 +290,7 @@ window.DIPLO = (function () {
     const P = W.proj, w = m.v[2] * 6, s = w / 420, fs = w / 23;
     let x = '';
     if (m.reg) { const d = 'M' + m.reg.pts.map(p => P(p).map(f1).join(' ')).join('L') + 'Z';
-      x += `<path d="${d}" fill="#ff4d5e" fill-opacity="${m.reg.pulse ? .3 : .12}" stroke="#7a2233" stroke-width="${f1(1.8 * s)}" stroke-dasharray="${f1(4 * s)} ${f1(2.6 * s)}">${m.reg.pulse ? '<animate attributeName="fill-opacity" dur="1.6s" repeatCount="indefinite" values=".08;.45;.08"/>' : ''}</path>`; }
+      if (m.reg.solid) x += `<path d="${d}" fill="${m.reg.solid}"/>`; else x += `<path d="${d}" fill="#ff4d5e" fill-opacity="${m.reg.pulse ? .3 : .12}" stroke="#7a2233" stroke-width="${f1(1.8 * s)}" stroke-dasharray="${f1(4 * s)} ${f1(2.6 * s)}">${m.reg.pulse ? '<animate attributeName="fill-opacity" dur="1.6s" repeatCount="indefinite" values=".08;.45;.08"/>' : ''}</path>`; }
     if (m.isl) KURIL.forEach((k, i) => { const [cx, cy] = P(k.at).map(f1), col = m.isl.two && i >= 2 ? m.isl.two : m.isl.color;
       x += `<ellipse cx="${cx}" cy="${cy}" rx="${f1(k.r[0] * 6)}" ry="${f1(k.r[1] * 9)}" transform="rotate(${k.rot} ${cx} ${cy})" fill="${col}" stroke="#3d2618" stroke-width="${f1(1.4 * s)}">${m.isl.pulse ? '<animate attributeName="opacity" dur="1.4s" repeatCount="indefinite" values="1;.45;1"/>' : ''}</ellipse>`; });
     (m.line || []).forEach(l => { const d = 'M' + l.pts.map(p => P(p).map(f1).join(' ')).join('L');
@@ -310,9 +310,11 @@ window.DIPLO = (function () {
   CASES.forEach(cs=>{
     cs.story=cs.story.flatMap((sc,i)=>sc.s.map(x=>Array.isArray(x)?{map:sc.map,pic:i,t:x[1],who:cs[x[0]]}:{map:sc.map,pic:i,t:x}));   // s: 한 장에 한 줄씩, ['a', 말] 은 대표가 하는 말
   });
+  let mapSeen='';                                          // 지도 단계는 이야기 첫 장에서 한 번만
+  const mapIntro=(cs,done)=>Book.intro('p4'+cs.id,cs.name,window.Maps.battle[cs.id],()=>{mapSeen=cs.id;done&&done()});
   function storyHTML(cs,i,opt={}) {
     const sc=cs.story[i],ch=CHARS[sc.who],n=cs.story.length;
-    const tools=`<button class="compare" onclick="const f=this.closest('.frame');f.classList.toggle('geo');this.textContent=f.classList.contains('geo')?'이야기로':'지도 크게'">지도 크게</button>${opt.extra||'<button id="storyExit">나가기</button>'}<div class="chart">${sceneMap(sc.map)}</div>`;
+    const tools=`${opt.extra||'<button id="storyExit">나가기</button>'}<div class="chart ${i&&cs.story[i-1].map!==sc.map?'fresh':''}">${sceneMap(sc.map)}</div>`;
     const nav=`<small>${i+1} / ${n}</small>${i?'<button data-go="-1">이전</button>':''}<button data-go="1">${i<n-1?'다음':opt.lastLabel||'끝'}</button>`;
     return Book.panel(cs.id+'-'+sc.pic,sc.t,ch?ch.img:'j-'+[0,1,2][sc.pic%3],ch?ch.country+' 대표 '+ch.name:cs.name,nav,tools,sc.who===cs.b);
   }
@@ -340,8 +342,7 @@ window.DIPLO = (function () {
     if (agreed) { p += 20 + ((cs.sols.find(x => x.id === agreed.sol) || {}).peace || 0); (agreed.conds || []).forEach(c => { p += (cs.conds.find(x => x.id === c) || {}).peace || 0; }); }
     return clamp(p, 0, 100);
   }
-  const R1_HIT = 2, BONUS = 4, MAX_OFFERS = 6;
-  const claimant = step => step % 2 === 0 ? 'a' : 'b';
+  const BONUS = 4, MAX_OFFERS = 6;
 
   /* ───── CSS ───── */
   const CSS = `
@@ -462,8 +463,8 @@ window.DIPLO = (function () {
 
   /* ═════════════ 학생 화면 ═════════════ */
   let X = null;                                            // 학생 화면 문맥 (index.html이 넘겨줌)
-  let U = { view: 'lobby', code: null, room: null, unsub: null, story: 0, sel: null, conds: [], quizW: 0, quizFb: '', opts: null, mode: null, caseSel: null, line1: '', line2: '', say: '', note: '', seen: '', reason: false, counter: false, screen: '' };
-  const LSK = () => (X.SOLO ? 'wrSolo:' : 'wr:') + 'dpRoom';
+  let U = { view: 'lobby', code: null, room: null, unsub: null, story: 0, sel: null, conds: [], quizW: 0, quizFb: '', opts: null, mode: null, caseSel: null, line1: '', line2: '', note: '', seen: '', reason: false, counter: false, screen: '' };
+  const LSK = () => (X.SOLO ? 'wrSolo:' : 'wr:') + 'dpRoom2';
   let R = 'rise';
   const enter = key => { R = key !== U.screen ? 'rise' : ''; U.screen = key; };
 
@@ -511,22 +512,25 @@ window.DIPLO = (function () {
     const r = U.room, s = mySide(); if (!r || !s) return;
     const iHost = r.mode === 'bot' || s === 'a'; if (!iHost) return;
     if (r.phase === 'story' && r.sides.a.ready && r.sides.b.ready) setRoom({ phase: 'brief' });
-    else if (r.phase === 'brief' && r.sides.a.go && r.sides.b.go) setRoom({ phase: 'r1', r1: { step: 0, pending: null, log: [], score: { a: 0, b: 0 } } });
+    else if (r.phase === 'brief' && r.sides.a.go && r.sides.b.go) setRoom({ phase: 'r1', r1: { step: 0, ans: { a: null, b: null }, log: [], score: { a: 0, b: 0 } } });
+    else if (r.phase === 'r1' && r.r1.ans && r.r1.ans.a && r.r1.ans.b) settle(r);
   }
 
-  /* ───── 1라운드: 주장 카드 → 반박 카드 ───── */
+  /* ───── 1라운드: 스피드 대결 — 주장을 막을 카드를 먼저 누르기 ───── */
   const cs = () => caseById(U.room.case);
-  function playedClaims(r1, side) { return (r1.log || []).filter(l => l.by === side).map(l => l.claim); }
-  function usedRebuts(r1, side) { return (r1.log || []).filter(l => l.by !== side && l.ok).map(l => l.rebut); }
-  async function doClaim(side, id, say) { await setRoom({ r1: { pending: { by: side, claim: id, say: say || '' } } }); }
-  async function doRebut(side, id) {
-    const r = U.room, c = cs(), r1 = r.r1, p = r1.pending; if (!p || p.by === side) return;
-    const cl = c.claims[p.by].find(x => x.id === p.claim), ok = cl.r === id;
-    const score = Object.assign({}, r1.score); if (ok) score[side] += R1_HIT; else score[p.by] += R1_HIT;
-    const log = (r1.log || []).concat([{ by: p.by, claim: p.claim, rebut: id, ok, say: p.say || '' }]), step = r1.step + 1;
-    const patch = { r1: { step, pending: null, log, score } };
-    if (step >= 6) { patch.phase = 'r2'; patch.r2 = { turn: score.a < score.b ? 'a' : score.b < score.a ? 'b' : 'a', n: 0, offer: null, log: [], rej: 0, agreed: null }; }
-    await setRoom(patch);
+  /* 두 사람에게 같은 문제가 나오고, 각자 자기 화면에 문제가 뜬 때부터 잰 시간으로 겨룸 → 인터넷이 느려도 공평함 */
+  function question(r, step) {
+    const c = caseById(r.case), L = ['a', 'b'].flatMap(k => c.claims[k].map(x => ({ by: k, claim: x.id })));
+    let h = [...(r.code + '-' + (r.round || 1))].reduce((v, ch) => (v * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    for (let i = L.length - 1; i > 0; i--) { h = (h * 1103515245 + 12345) >>> 0; const j = (h >>> 8) % (i + 1); [L[i], L[j]] = [L[j], L[i]]; }
+    return L[step];
+  }
+  function settle(r) {
+    const key = r.code + '_' + r.round + '_' + r.r1.step; if (U.settled === key) return; U.settled = key;
+    const A = r.r1.ans, win = A.a.ms < A.b.ms ? 'a' : A.b.ms < A.a.ms ? 'b' : 'x', score = { a: r.r1.score.a + (win === 'b' ? 1 : 2), b: r.r1.score.b + (win === 'a' ? 1 : 2) };
+    const step = r.r1.step + 1, patch = { r1: { step, ans: { a: null, b: null }, score, log: (r.r1.log || []).concat([Object.assign({ win, a: A.a, b: A.b }, question(r, r.r1.step))]) } };
+    if (step >= 6) { patch.phase = 'r2'; patch.r2 = { turn: score.b < score.a ? 'b' : 'a', n: 0, offer: null, log: [], rej: 0, agreed: null }; }
+    setRoom(patch);
   }
   /* ───── 2라운드: 제안 → 좋아 / 싫어 / 조건 붙이기 ───── */
   async function doOffer(side, sol, conds, note) { const r2 = U.room.r2; await setRoom({ r2: { offer: { by: side, sol, conds: conds || [], note: note || '' }, n: r2.n + 1, turn: other(side) } }); }
@@ -569,9 +573,7 @@ window.DIPLO = (function () {
     if (key === botKey) return; botKey = key; clearTimeout(botT);
     const act = f => { botT = setTimeout(f, 1300 + Math.random() * 900); };
     if (r.phase === 'r1') {
-      const r1 = r.r1, p = r1.pending;
-      if (!p && claimant(r1.step) === b) { const left = c.claims[b].filter(x => !playedClaims(r1, b).includes(x.id)); act(() => doClaim(b, left[0].id)); }
-      else if (p && p.by !== b) { const cl = c.claims[p.by].find(x => x.id === p.claim), hand = c.rebuts[b].filter(x => !usedRebuts(r1, b).includes(x.id)); const pick = Math.random() < .7 ? cl.r : (hand.find(x => x.id !== cl.r) || {}).id || cl.r; act(() => doRebut(b, pick)); }
+      if (!r.r1.ans[b]) { const miss = Math.random() < .3 ? 1 : 0; setRoom({ r1: { ans: { [b]: { ms: Math.round(6000 + Math.random() * 7000 + miss * 3500), miss } } } }); }
     } else if (r.phase === 'r2') {
       const r2 = r.r2, o = r2.offer, hu = other(b);
       if (!o && r2.turn === b) {
@@ -587,7 +589,7 @@ window.DIPLO = (function () {
       }
     }
   }
-  const r1Key = r1 => r1.step + (r1.pending ? 'p' + r1.pending.by : '');
+  const r1Key = r1 => r1.step + '/' + (r1.ans && r1.ans.a ? 1 : 0) + (r1.ans && r1.ans.b ? 1 : 0);
 
   /* ───── 화면들 ───── */
   function vsHTML(r, s, opt) {
@@ -600,7 +602,7 @@ window.DIPLO = (function () {
     const openAll = X.SOLO || X.state.dOpen !== 'main', list = openAll ? CASES : CASES.filter(c => c.main);
     if (!U.caseSel || !list.find(c => c.id === U.caseSel)) U.caseSel = list[0].id;
     return `<h1 class="dp-big">나라 대표가 되어 협상하라</h1>
-      <div class="pc note ${R}" style="margin-top:10px;font-size:18px">1라운드는 <b>주장 대결</b>, 2라운드는 <b>협상</b>. 여섯 번 안에 합의하면 <b>보너스 4점!</b></div>
+      <div class="pc note ${R}" style="margin-top:10px;font-size:18px">1라운드는 <b>스피드 대결</b>, 2라운드는 <b>협상</b>. 여섯 번 안에 합의하면 <b>보너스 4점!</b></div>
       ${list.length > 1 ? `<div class="dp-cases">${list.map(c => { const A = CHARS[c.a], B = CHARS[c.b]; return `<button class="dp-case ${U.caseSel === c.id ? 'on' : ''}" data-case="${c.id}">${c.main ? '<span class="main">메인</span>' : ''}<img class="cover" src="${Book.img(c.id+'-0')}" alt=""><h3>${c.name}</h3><div class="vs">${flagSVG(A.flag, 30)} ${A.country} <span style="opacity:.6">vs</span> ${flagSVG(B.flag, 30)} ${B.country}</div></button>`; }).join('')}</div>` : ''}
       ${(() => { const c = caseById(U.caseSel), A = CHARS[c.a], B = CHARS[c.b]; return `<div class="dp-hero ${R}"><div class="who3">${faceHTML(A, 150)}<div style="margin-top:12px"><small>${A.country} 대표</small>${A.name}</div></div><div class="vs3">VS<small>${c.name}</small></div><div class="who3">${faceHTML(B, 150)}<div style="margin-top:12px"><small>${B.country} 대표</small>${B.name}</div></div></div>`; })()}
       ${did('dpRead', U.caseSel) ? `<div class="dp-acts">
@@ -635,7 +637,7 @@ window.DIPLO = (function () {
       return `<div class="pc ${R}" style="max-width:980px;margin:1vh auto 0"><div class="row" style="gap:22px;align-items:center">${faceHTML(ch, 170)}<div style="flex:1;min-width:260px">
         <div class="plabel">${c.title}${r.round > 1 ? ' · 역할 바꿔 2판' : ''}</div><h2 style="font-size:34px;margin:.2em 0">나는 ${ch.country} 대표 ${ch.name}</h2>
         <ul style="font-size:20px;line-height:1.8;margin:.2em 0 0;padding-left:1.2em">${B.map(x => `<li>${x}</li>`).join('')}</ul></div></div>
-        <div class="dp-rules"><div class="pc"><h3>1라운드 · 주장 대결</h3><ol><li>번갈아 <b>주장 카드</b>를 한 장씩 내.</li><li>상대가 주장하면 <b>반박 카드</b>로 막아.</li><li>막으면 막은 사람이 <b>2점</b>, 못 막으면 주장한 사람이 <b>2점</b>.</li></ol></div>
+        <div class="dp-rules"><div class="pc"><h3>1라운드 · 스피드 대결</h3><ol><li>두 사람에게 <b>같은 주장</b>이 떠.</li><li>그 주장을 막을 카드를 <b>먼저</b> 누르면 <b>2점</b>, 늦어도 맞히면 <b>1점</b>.</li><li>틀리면 <b>3초 동안</b> 못 눌러.</li></ol></div>
         <div class="pc"><h3>2라운드 · 협상</h3><ol><li><b>해결 방법</b>을 하나 골라 제안해.</li><li>상대는 <b>좋아 · 싫어 · 조건 붙이기</b>로 대답해.</li><li>합의하면 둘 다 점수를 얻고, 여섯 번 안에 못 하면 <b>둘 다 0점</b>.</li></ol></div></div>
         ${me.go ? '<p class="dp-wait" style="color:#3d2a20;margin-top:16px">상대가 준비할 때까지 기다리는 중…</p>' : '<button class="pbtn primary wide" id="dpGoBattle" style="margin-top:16px;min-height:70px;font-size:24px">준비 완료!</button>'}</div>`;
     }
@@ -649,34 +651,22 @@ window.DIPLO = (function () {
   /* 주장이 어떻게 막혔는지 — '다음'을 누를 때까지 그대로 보여줌 */
   const seenKey = r => r.code + '_' + (r.round || 1) + '_' + ((r.r1 && r.r1.log) || []).length;
   function resultHTML(r, s, c) {
-    const L = r.r1.log[r.r1.log.length - 1], mine = L.by === s, o = other(L.by), cl = c.claims[L.by].find(x => x.id === L.claim), rb = c.rebuts[o].find(x => x.id === L.rebut), good = L.ok !== mine;
-    const say = (side, t, my) => `<div class="dp-turnline ${side === s ? '' : 'r'}">${faceHTML(sideCh(c, side), 96)}<div class="pc"><span class="tag2">${side === s ? '나' : '상대'} · ${sideCh(c, side).country}</span>${t}${my ? `<em>“${esc(my)}”</em>` : ''}</div></div>`;
-    return `<div class="dp-result ${R}"><div class="pc dp-res ${good ? 'ok' : 'no'}">${L.ok ? (mine ? '상대가 막았어! 상대 +2점' : '막았어! 나 +2점') : (mine ? '내 주장이 통했어! 나 +2점' : '못 막았어. 상대 +2점')}</div>
-      ${say(L.by, cl.t, L.say)}${say(o, rb.t)}
-      ${L.ok ? '' : `<div class="pc dp-why">${rb.emo ? '상대를 욕하는 말은 반박이 아니야.' : '이 주장에 맞는 대답이 아니었어.'}${mine ? '' : ` 이렇게 막으면 됐어 → <b>${c.rebuts[o].find(x => x.id === cl.r).t}</b>`}</div>`}
-      <button class="pbtn primary wide" id="dpSeen">다음</button></div>`;
+    const L = r.r1.log[r.r1.log.length - 1], me = L[s], op = L[other(s)], o = other(L.by), cl = c.claims[L.by].find(x => x.id === L.claim), rb = c.rebuts[o].find(x => x.id === cl.r);
+    const sec = a => (a.ms / 1000).toFixed(1) + '초', say = (side, t) => `<div class="dp-turnline ${side === s ? '' : 'r'}">${faceHTML(sideCh(c, side), 96)}<div class="pc"><span class="tag2">${sideCh(c, side).country} 대표</span>${t}</div></div>`;
+    return `<div class="dp-result ${R}"><div class="pc dp-res ${L.win === other(s) ? 'no' : 'ok'}">${L.win === 'x' ? '똑같이 빨랐어! 둘 다 +2점' : L.win === s ? '내가 더 빨랐어! 나 +2점' : '상대가 더 빨랐어! 나 +1점'}</div>
+      <div class="dp-times"><div class="pc ${L.win !== other(s) ? 'win' : ''}">나 <b>${sec(me)}</b>${me.miss ? `<small>${me.miss}번 틀림</small>` : ''}</div><div class="pc ${L.win !== s ? 'win' : ''}">상대 <b>${sec(op)}</b>${op.miss ? `<small>${op.miss}번 틀림</small>` : ''}</div></div>
+      ${say(L.by, cl.t)}${say(o, rb.t)}
+      <button class="pbtn primary wide" id="dpSeen">${r.phase === 'r2' ? '협상하러 가기' : '다음 문제'}</button></div>`;
   }
   function r1HTML(r, s, c) {
-    const r1 = r.r1, p = r1.pending, cl = claimant(r1.step), o = other(s);
-    let h = vsHTML(r, s, { score: r1.score, turn: p ? other(p.by) : cl, mid: `1라운드<b>${Math.min(r1.step + 1, 6)} / 6</b>` });
-    if (!p && cl === s) {
-      const left = c.claims[s].filter(x => !playedClaims(r1, s).includes(x.id));
-      h += `<div class="dp-arena"><div class="dp-wait">${r1.step ? '이번엔 내가 주장할 차례야!' : '내가 먼저 주장할 차례야!'}</div></div><div class="plabel" style="color:#e9d7b4;margin-top:14px">내 주장 카드 — 하나 골라서 내기</div>
-        <div class="dp-hand">${left.map(x => `<button class="dp-card ${U.sel === x.id ? 'sel' : ''}" data-pick="${x.id}"><span class="tag2">${sideCh(c, s).country}의 주장</span>${x.t}</button>`).join('')}</div>
-        ${U.sel ? '<div class="playbar write">' + writeHTML('dpSay', U.say, '내 말로 한마디 더 써도 돼') + '<button class="pbtn primary" id="dpClaim">이 주장 내기!</button></div>' : ''}`;
-    } else if (!p) {
-      h += `<p class="dp-wait" style="margin-top:20px">상대가 주장 카드를 고르는 중…</p>`;
-    } else if (p.by === s) {
-      const C1 = c.claims[s].find(x => x.id === p.claim);
-      h += `<div class="dp-arena"><div class="pc dp-claim ${R}"><span class="who2">내가 낸 주장</span>${C1.t}${p.say ? `<em>“${esc(p.say)}”</em>` : ''}</div></div><p class="dp-say2"> 이 카드를 소리 내서 읽어 줘!</p><p class="dp-wait" style="margin-top:14px">상대가 반박 카드를 고르는 중…</p>`;
-    } else {
-      const C1 = c.claims[o].find(x => x.id === p.claim), hand = c.rebuts[s].filter(x => !usedRebuts(r1, s).includes(x.id));
-      h += `<div class="dp-arena"><div class="pc dp-claim ${R}"><span class="who2">상대 ${sideCh(c, o).country}의 주장</span>${C1.t}${p.say ? `<em>“${esc(p.say)}”</em>` : ''}</div></div>
-        <div class="plabel" style="color:#e9d7b4;margin-top:14px">이 주장을 막을 반박 카드를 골라!</div>
-        <div class="dp-hand">${hand.map(x => `<button class="dp-card ${U.sel === x.id ? 'sel' : ''}" data-pick="${x.id}"><span class="tag2">반박</span>${x.t}</button>`).join('')}</div>
-        ${U.sel ? '<div class="playbar"><button class="pbtn primary wide" id="dpRebut">이 카드로 반박!</button></div>' : ''}`;
-    }
-    return h;
+    const r1 = r.r1, q = question(r, r1.step), o = other(q.by), cl = c.claims[q.by].find(x => x.id === q.claim), key = seenKey(r), mine = r1.ans[s];
+    if (U.qKey !== key) { U.qKey = key; U.miss = 0; U.wrong = {}; U.lock = 0; U.hand = X.W.shuffle(c.rebuts[o].map(x => x.id)); const k = LSK() + 't', v = (localStorage.getItem(k) || '').split('|'); U.t0 = v[0] === key ? +v[1] : Date.now(); localStorage.setItem(k, key + '|' + U.t0); }
+    const lock = U.lock > Date.now();
+    return vsHTML(r, s, { score: r1.score, mid: `스피드 대결<b>${r1.step + 1} / 6</b>` })
+      + (mine ? `<div class="dp-result"><div class="pc dp-res ok">정답! ${(mine.ms / 1000).toFixed(1)}초</div><p class="dp-wait">상대가 푸는 중…</p></div>`
+        : `<div class="dp-arena"><div class="pc dp-claim ${R}"><span class="who2">${sideCh(c, q.by).country}의 주장</span>${cl.t}</div></div>
+        <div class="dp-speed"><span class="plabel">${lock ? '틀렸어! 3초 동안 멈춤' : `${sideCh(c, o).country}이라면 뭐라고 막을까? 빨리 눌러!`}</span><b id="dpClock">0.0초</b></div>
+        <div class="dp-hand ${lock ? 'lock' : ''}">${U.hand.map(id => { const x = c.rebuts[o].find(z => z.id === id); return `<button class="dp-card ${U.wrong[id] ? 'miss' : ''}" data-rb="${id}" ${lock || U.wrong[id] ? 'disabled' : ''}>${x.t}</button>`; }).join('')}</div>`);
   }
   const starsHTML = n => `<span class="stars2">${'★'.repeat(n)}<i>${'★'.repeat(7 - n)}</i></span>`;
   function offerText(c, o) { const S = c.sols.find(x => x.id === o.sol); return `${S.t}${o.conds.length ? `<div style="font-size:.75em;margin-top:6px">${o.conds.map(k => '+ ' + c.conds.find(x => x.id === k).t).join('<br>')}</div>` : ''}${o.note ? `<em>+ “${esc(o.note)}”</em>` : ''}`; }
@@ -712,7 +702,7 @@ window.DIPLO = (function () {
     let h = `<div class="pc dp-res ${res.agree ? 'ok' : 'no'} ${R}" style="font-size:clamp(26px,4vw,40px)">${res.agree ? ' 합의 성공!' : '합의 실패 — 분쟁은 계속된다'}
       ${res.agree ? `<div style="font-size:18px;margin-top:8px">${S.t}${res.conds.length ? ' + ' + res.conds.map(k => c.conds.find(x => x.id === k).t).join(' + ') : ''}${res.note ? ` + “${esc(res.note)}”` : ''}</div>` : `<div style="font-size:18px;margin-top:8px">${c.name}의 사람들은 오늘도 불안 속에서 살아가.</div>`}</div>
       <div class="dp-peace" style="font-size:18px">${c.peaceName}<span class="bar"><i style="width:${res.peace}%"></i></span>${res.peace}</div>
-      <div class="dp-score">${[[s, me, '나'], [o, op, '상대']].map(([k, ch, w]) => `<div class="pc">${faceHTML(ch, 70)}<div class="plabel" style="margin-top:8px">${w} · ${ch.country}</div><b>${res.total[k]}</b><div class="dimk" style="font-size:14px">주장 ${res.r1[k]} + 만족도 ${res.sat[k]} + 합의 보너스 ${res.bonus}</div></div>`).join('')}</div>`;
+      <div class="dp-score">${[[s, me, '나'], [o, op, '상대']].map(([k, ch, w]) => `<div class="pc">${faceHTML(ch, 70)}<div class="plabel" style="margin-top:8px">${w} · ${ch.country}</div><b>${res.total[k]}</b><div class="dimk" style="font-size:14px">스피드 ${res.r1[k]} + 만족도 ${res.sat[k]} + 합의 보너스 ${res.bonus}</div></div>`).join('')}</div>`;
     if (myLine) h += `<div class="pc" style="margin-top:14px"><div class="plabel">내가 쓴 한 줄</div><p style="font-size:20px;margin:.4em 0 0">${esc(myLine)}</p></div>`;
     else h += `<div class="pc ${R}" style="margin-top:14px"><div class="plabel">마지막 한 줄</div><div class="dp-blank" style="margin-top:8px">${res.agree ? '우리가 합의한 안은' : '합의하지 못한 이유는'}<input id="dpL1" maxlength="60" value="${esc(U.line1)}" placeholder="${res.agree ? '무엇' : '무엇'}">${res.agree ? '이다.' : '이다.'}</div>
       <div class="dp-blank">${res.agree ? '왜냐하면' : '다음에는'}<input id="dpL2" maxlength="80" value="${esc(U.line2)}" placeholder="${res.agree ? '까닭' : '어떻게 해 보고 싶은지'}">${res.agree ? '때문이다.' : ''}</div>
@@ -735,6 +725,7 @@ window.DIPLO = (function () {
     const body = U.view === 'join' ? joinHTML() : U.view === 'room' && r ? roomHTML() : lobbyHTML();
     ctx.app.innerHTML = ctx.topbar() + `<div class="wrap dpl">${body}</div>`; ctx.bindTop();
     bind();
+    if (U.view === 'room' && r && r.phase === 'story' && !U.story && mapSeen !== r.case && document.querySelector('.wrap .frame')) mapIntro(caseById(r.case));
   }
   function bind() {
     const $ = q => document.querySelector(q), on = (q, f) => { const e = $(q); if (e) e.onclick = f; }, all = (q, f) => document.querySelectorAll(q).forEach(e => e.onclick = () => f(e));
@@ -756,32 +747,35 @@ window.DIPLO = (function () {
     all('[data-q]', e => { const opt = U.opts[+e.dataset.q]; if (opt.ok) { Snd.ding(); U.quizFb = ''; mark('dpQuiz', r.case); setRoom({ sides: { [s]: { ready: true, quizW: U.quizW } } }); } else { Snd.bad(); opt.x = 1; U.quizW++; U.quizFb = '다시 생각해 봐! 이야기를 다시 봐도 돼.'; again(); } });
     on('#dpSeen', () => { Snd.tap(); U.seen = seenKey(r); again(); });
     on('#dpGoBattle', () => { Snd.flap(); setRoom({ sides: { [s]: { go: true } } }); });
-    all('[data-pick]', e => { Snd.tap(); U.sel = U.sel === e.dataset.pick ? null : e.dataset.pick; again(); });
-    on('#dpClaim', () => { const id = U.sel; const say = U.say.trim(); U.sel = null; U.say = ''; Snd.flap(); doClaim(s, id, say); });
-    on('#dpRebut', () => { const id = U.sel; U.sel = null; const p = r.r1.pending, ok = c.claims[p.by].find(x => x.id === p.claim).r === id; ok ? Snd.ding() : Snd.bad(); doRebut(s, id); });
+    clearInterval(U.tick); if ($('#dpClock')) { const f = () => { const e = $('#dpClock'); if (e) e.textContent = ((Date.now() - U.t0) / 1000).toFixed(1) + '초'; else clearInterval(U.tick); }; f(); U.tick = setInterval(f, 100); }
+    all('[data-rb]', e => {
+      const q = question(r, r.r1.step), cl = c.claims[q.by].find(x => x.id === q.claim);
+      if (cl.r === e.dataset.rb) { Snd.ding(); setRoom({ r1: { ans: { [s]: { ms: Date.now() - U.t0, miss: U.miss } } } }); }
+      else { Snd.bad(); U.miss++; U.wrong[e.dataset.rb] = 1; U.lock = Date.now() + 3000; setTimeout(() => X && X.rerender(), 3050); again(); }
+    });
     all('[data-sol]', e => { Snd.tap(); U.sel = U.sel === e.dataset.sol ? null : e.dataset.sol; U.conds = []; again(); });
     all('[data-cond]', e => { Snd.tap(); const k = e.dataset.cond; U.conds = U.conds.includes(k) ? U.conds.filter(x => x !== k) : U.conds.length < 2 ? U.conds.concat([k]) : U.conds; again(); });
-    on('#dpOffer', () => { const sol = U.sel, cd = U.conds; U.sel = null; U.conds = []; const nt = U.note.trim(); U.note = ''; Snd.flap(); doOffer(s, sol, cd, nt); });
+    on('#dpOffer', () => { if (!X.nice(U.note)) return; const sol = U.sel, cd = U.conds; U.sel = null; U.conds = []; const nt = U.note.trim(); U.note = ''; Snd.flap(); doOffer(s, sol, cd, nt); });
     on('#dpYes', () => { Snd.win(); doAccept(s); });
     on('#dpNo', () => { Snd.tap(); U.reason = true; again(); });
     on('#dpCnt', () => { Snd.tap(); U.counter = true; again(); });
     all('[data-cancel]', () => { U.reason = false; U.counter = false; again(); });
     all('[data-reason]', e => { Snd.bad(); U.reason = false; doReject(s, c.reasons[s][+e.dataset.reason]); });
-    all('[data-counter]', e => { Snd.flap(); U.counter = false; const nt = U.note.trim(); U.note = ''; doCounter(s, e.dataset.counter, nt); });
-    on('#dpNoteGo', () => { const nt = U.note.trim(); if (nt.length < 2) { X.toast('조건을 써 줘!'); return; } U.counter = false; U.note = ''; Snd.flap(); doCounter(s, null, nt); });
-    [['#dpSay', 'say'], ['#dpNote', 'note']].forEach(([q, k]) => { const e = $(q); if (e) e.oninput = () => U[k] = e.value; });
+    all('[data-counter]', e => { Snd.flap(); if (!X.nice(U.note)) return; U.counter = false; const nt = U.note.trim(); U.note = ''; doCounter(s, e.dataset.counter, nt); });
+    on('#dpNoteGo', () => { const nt = U.note.trim(); if (nt.length < 2) { X.toast('조건을 써 줘!'); return; } if (!X.nice(nt)) return; U.counter = false; U.note = ''; Snd.flap(); doCounter(s, null, nt); });
+    { const e = $('#dpNote'); if (e) e.oninput = () => U.note = e.value; }
     const l1 = $('#dpL1'), l2 = $('#dpL2'); if (l1) { l1.oninput = () => U.line1 = l1.value; l2.oninput = () => U.line2 = l2.value; }
-    on('#dpLine', () => { const a = U.line1.trim(), b = U.line2.trim(); if (a.length < 2 || b.length < 2) { X.toast('빈칸 두 개를 다 채워 줘!'); return; }
+    on('#dpLine', () => { const a = U.line1.trim(), b = U.line2.trim(); if (a.length < 2 || b.length < 2) { X.toast('빈칸 두 개를 다 채워 줘!'); return; } if (!X.nice(a, b)) return;
       const res = r.res, line = res.agree ? `우리가 합의한 안은 ${a}이다. 왜냐하면 ${b} 때문이다.` : `합의하지 못한 이유는 ${a}이다. 다음에는 ${b}`;
       Snd.win(); U.line1 = ''; U.line2 = ''; setRoom({ lines: { [s]: line } }); saveRecord(line); });
     on('#dpSwap', () => { Snd.flap(); rematch(); });
   }
-  function reset() { document.querySelector('.dp-overlay [data-x]')?.click(); if (U.unsub) U.unsub(); U = { view: 'lobby', code: null, room: null, unsub: null, story: 0, sel: null, conds: [], quizW: 0, quizFb: '', opts: null, caseSel: null, line1: '', line2: '', say: '', note: '', seen: '', reason: false, counter: false, screen: '', tried: false }; }
+  function reset() { document.querySelector('.dp-overlay [data-x]')?.click(); if (U.unsub) U.unsub(); U = { view: 'lobby', code: null, room: null, unsub: null, story: 0, sel: null, conds: [], quizW: 0, quizFb: '', opts: null, caseSel: null, line1: '', line2: '', note: '', seen: '', reason: false, counter: false, screen: '', tried: false }; }
 
   /* ═════════════ 진행판 ═════════════ */
   function storyOverlay(caseId, onDone) {
     ensureCSS();
-    const c = caseById(caseId); let i = 0, auto = false, talk = !!voice, stop = null;
+    mapSeen = ''; const c = caseById(caseId); let i = 0, auto = false, talk = !!voice, stop = null;
     const el = document.createElement('div'); el.className = 'dp-overlay dp-root'; document.body.appendChild(el);
     const close = () => { if (stop) stop(); el.remove(); document.removeEventListener('keydown', key); };
     const go = d => { if (stop) stop(); stop = null; i = clamp(i + d, 0, c.story.length - 1); draw(); };
@@ -794,13 +788,14 @@ window.DIPLO = (function () {
       if (stop) { stop(); stop=null; } if (talk || auto) { stop = talk ? speak(c, i, () => { if (auto && i < c.story.length - 1) go(1); }) : (t => () => clearTimeout(t))(setTimeout(() => { if (auto && i < c.story.length - 1) go(1); }, 4000 + strip(c.story[i].t).length * 90)); }
     }
     function key(e) { if (e.key === 'ArrowRight' || (e.key === ' ' && e.target.tagName!=='BUTTON')) {e.preventDefault();go(1);} else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'Escape') close(); }
-    document.addEventListener('keydown', key); draw();
+    const start = () => { document.addEventListener('keydown', key); draw(); };
+    el.innerHTML = storyHTML(c, 0, { extra: ' ' }); mapIntro(c, start);
   }
   /* 방 목록 요약 (진행판) — reveal 전에는 결과를 숨김 */
   function teacherHTML(rooms, state, reveal) {
     const L = Object.values(rooms || {}).filter(r => r && r.phase && r.phase !== 'closed'), by = ph => L.filter(r => r.phase === ph).length;
     const done = L.filter(r => r.phase === 'done' && r.res), agree = done.filter(r => r.res.agree).length;
-    const steps = [['wait', '짝 기다림'], ['story', '이야기 읽는 중'], ['brief', '역할 확인'], ['r1', '1라운드 주장'], ['r2', '2라운드 협상'], ['done', '끝']];
+    const steps = [['wait', '짝 기다림'], ['story', '이야기 읽는 중'], ['brief', '역할 확인'], ['r1', '1라운드 스피드'], ['r2', '2라운드 협상'], ['done', '끝']];
     let h = `<div class="card"><div class="stats" style="align-items:center">${steps.map(([k, t]) => `<div><span>${t}</span><b class="stat" style="font-size:28px${k === 'done' ? ';color:var(--grn)' : ''}">${by(k)}</b></div>`).join('')}
       <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${state.dOpen !== 'main' ? 'on' : ''}" id="dpOpen">${state.dOpen !== 'main' ? '네 분쟁 모두 열림' : '카슈미르만 열림'}</button><button class="btn pri" id="dpReveal">${reveal ? ' 결과 숨기기' : ' 결과 공개'}</button></div></div>
       <p class="dim" style="margin:4px 0 0">그림책 같이 보기 ${CASES.map(c => `<button class="btn dpStory" data-id="${c.id}" style="margin:3px"> ${c.name}</button>`).join('')}</p></div>`;
@@ -809,7 +804,7 @@ window.DIPLO = (function () {
     CASES.forEach(c => { const D = done.filter(r => r.case === c.id); if (!D.length) return; const cnt = {}; D.forEach(r => { const k = r.res.agree ? r.res.sol : 'none'; cnt[k] = (cnt[k] || 0) + 1; });
       h += `<h3 style="margin:14px 0 6px">${c.name} <span class="dim" style="font-size:14px">${D.length}판</span></h3>` + c.sols.concat([{ id: 'none', t: '합의 실패' }]).filter(S => cnt[S.id]).map(S => `<div class="bar" style="color:${S.id === 'none' ? 'var(--red)' : 'var(--cyan)'}"><span class="n">${cnt[S.id]}</span><span class="b" style="width:${cnt[S.id] / D.length * 50}%"></span><span style="color:var(--txt);flex:1">${S.t}</span></div>`).join(''); });
     const lines = []; done.forEach(r => { const c = caseById(r.case); ['a', 'b'].forEach(k => { const ln = (r.lines || {})[k]; if (ln && !r.sides[k].bot) lines.push(`<div class="why"><b>${esc(r.sides[k].name)} · ${CHARS[c[k]].country}</b> ${esc(ln)}</div>`); });
-      ((r.r1 && r.r1.log) || []).filter(l => l.say).forEach(l => lines.push(`<div class="why"><b>${esc(r.sides[l.by].name)} · 직접 쓴 주장</b> ${esc(l.say)}</div>`)); if (r.res.note) lines.push(`<div class="why"><b>직접 쓴 조건</b> ${esc(r.res.note)}</div>`); });
+      if (r.res.note) lines.push(`<div class="why"><b>직접 쓴 조건</b> ${esc(r.res.note)}</div>`); });
     return h + `</div><div class="card" style="margin-top:14px"><p class="ask"> ${FINAL_Q}</p>${lines.join('') || '<p class="dim">학생들이 쓴 한 줄이 여기에 모여요.</p>'}</div>`;
   }
 

@@ -195,7 +195,7 @@
 .shelf small{font-weight:bold;letter-spacing:.09em;color:#a2462d}.shelf>small{color:#efbe6a}
 .shelf p{color:#abc0d3;font-size:14px}
 @media(max-width:620px){.shelf>div{grid-template-columns:1fr;gap:12px}.shelf button{display:grid;grid-template-columns:28% 1fr}.shelf img{height:100%}.shelf span{padding:12px;font-size:14px}}
-</style><link rel="stylesheet" href="book.css?v=20261229b"><link rel="stylesheet" href="full.css?v=20261229b"></head>
+</style><link rel="stylesheet" href="book.css?v=20261229g"><link rel="stylesheet" href="full.css?v=20261229g"></head>
 <body>
 <div id="defs"></div>
 <img id="bg" alt="">
@@ -203,9 +203,11 @@
 <button id="fs">전체화면</button>
 <div id="app"><div class="wrap"><div class="card center">불러오는 중…</div></div></div>
 <div id="modal"></div>
-<script src="shared.js?v=20261229b"></script>
-<script src="story.js?v=20261229b"></script>
-<script src="diplo.js?v=20261229b"></script>
+<script src="shared.js?v=20261229g"></script>
+<script src="filter.js?v=20261229g"></script>
+<script src="story.js?v=20261229g"></script>
+<script src="diplo.js?v=20261229g"></script>
+<script src="maps.js?v=20261229g"></script>
 <script>
 (async function () {
   'use strict';
@@ -219,6 +221,7 @@
 
   /* ───── 공통 ───── */
   function toast(t, ms) { const d = document.createElement('div'); d.className = 'toast pop'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), ms || 2400); }
+  const nice = (...t) => { if (!t.some(window.isBad)) return true; Snd.bad(); toast('나쁜 말이 들어 있어. 고운 말로 다시 써 줘!', 3000); return false; };   // 욕설 필터
   function save(patch) { Object.assign(me, patch); return store.setPlayer(myId, patch); }
   const phase = () => SOLO ? (ui.soloPhase || 'pick') : (state.phase || 'lobby');
   const nSolved = () => W.solvedCount(me);
@@ -257,7 +260,7 @@
     </div></div>`;
     const go = async () => {
       const name = $('#nm').value.trim().replace(/\s+/g, ' '), mate = $('#mt').value.trim();
-      if (name.length < 2) { toast('두 글자 이상 입력해 주세요'); return; }
+      if (name.length < 2) { toast('두 글자 이상 입력해 주세요'); return; } if (!nice(name, mate)) return;
       $('#go').disabled = true; Snd.tap();
       await join(name, mate);
     };
@@ -333,7 +336,7 @@
     setBg('desk', 'map');
     
     $('#app').innerHTML = topbar('keys') + `<div class="wrap mission">
-      <div class="missionHead">${Book.j(fin||n===8?3:n?2:0)}<div><h2>${fin?'편지를 복원했어!':n===8?'여덟 글자를 모두 찾았어!':'사라진 여덟 글자　'+n+' / 8'}</h2><p>${fin?'평화는 함께 만든다':me.letter?'이제 한반도 이야기를 읽어 보자.':n===8?'편지의 마지막 문장을 맞춰 보자.':finalOpen()?'한반도 방이 열렸어.':n?'불꽃이 남은 곳에 다음 단서가 있어.':'첫 번째 단서는 어디에 있을까? 불꽃을 눌러 봐.'}</p></div>${finalOpen()?'<button data-id="kr" class="btn yel finalGo wr-spot">한반도 열기</button>':''}</div>
+      <div class="missionHead">${Book.j(fin||n===8?3:n?2:0)}<div><h2>${fin?'편지를 복원했어!':n===8?'여덟 글자를 모두 찾았어!':'사라진 여덟 글자　'+n+' / 8'}</h2><p>${fin?'총은 놓고 말로 하자':me.letter?'이제 한반도 이야기를 읽어 보자.':n===8?'편지의 마지막 문장을 맞춰 보자.':finalOpen()?'한반도 방이 열렸어.':n?'불꽃이 남은 곳에 다음 단서가 있어.':'첫 번째 단서는 어디에 있을까? 불꽃을 눌러 봐.'}</p></div>${finalOpen()?'<button data-id="kr" class="btn yel finalGo wr-spot">한반도 열기</button>':''}</div>
       <div class="mapbox">${W.worldSVG({ solved, finalOpen: finalOpen(), finalDone: fin })}</div>
       <div class="paths">${W.CONFLICTS.map((c,i)=>`<button class="wr-spot ${solved[c.id]?'done':''}" data-id="${c.id}"><img src="${Book.img(Book.files[c.id][0][0])}" alt=""><b>${solved[c.id]?W.KEYWORD[i]+' · ':i+1+'. '}${c.short}</b></button>`).join('')}</div>
     </div>`;
@@ -350,8 +353,8 @@
   function closeModal() { $('#modal').innerHTML = ''; ui.room = null; document.body.style.overflow = ''; }
   function openRoom(id) {
     if(id==='kr' && nSolved()===8 && !me.letter && !me.fin?.done){
-      let parts=W.shuffle(['평화는','함께','만든다']),order=[],note='여덟 글자를 세 조각으로 묶었어. 조각을 차례로 눌러 마지막 문장을 완성해 봐.';
-      if(parts.join('')===W.KEYWORD)parts.reverse();
+      let parts=W.shuffle(['총은 놓고','말로','하자']),order=[],note='여덟 글자를 세 조각으로 묶었어. 조각을 차례로 눌러 마지막 문장을 완성해 봐.';
+      const flat=a=>a.join('').replace(/ /g,'');if(flat(parts)===W.KEYWORD)parts.reverse();
       const draw=()=>{
         $('#modal').innerHTML=Book.panel('desk',note+'<br><b>'+(order.join(' ')||'___　__　___')+'</b>','j-1','마지막 편지',
           parts.map((v,i)=>`<button class="block" data-piece="${i}" ${order.includes(v)?'disabled':''}>${v}</button>`).join('')+'<button id="undo">다시</button>',
@@ -361,17 +364,17 @@
         document.querySelectorAll('[data-piece]').forEach(b=>b.onclick=()=>{
           order.push(parts[+b.dataset.piece]);Snd.tap();
           if(order.length===3){
-            if(order.join('')===W.KEYWORD){
+            if(flat(order)===W.KEYWORD){
               Snd.key();save({letter:true});
-              $('#modal').innerHTML=Book.panel('desk','<b>평화는 함께 만든다.</b><br>이제 누가 쓴 편지인지 알겠어. 맨 아래에 우리 이름을 쓸 자리가 있어. 한반도의 평화를 위해 우리가 할 일도 함께 적어 보자.','j-3','편지를 복원했어','<button id="unlockLetter">한반도로</button>');
+              $('#modal').innerHTML=Book.panel('desk','<b>총은 놓고 말로 하자.</b><br>이제 누가 쓴 편지인지 알겠어. 맨 아래에 우리 이름을 쓸 자리가 있어. 한반도의 평화를 위해 우리가 할 일도 함께 적어 보자.','j-3','편지를 복원했어','<button id="unlockLetter">한반도로</button>');
               $('#unlockLetter').onclick=()=>{closeModal();openRoom('kr')};return;
             }
-            note='첫 조각은 ‘평화는’이야. 지도에서 모은 순서를 떠올려 봐.';order=[];Snd.bad();
+            note='첫 조각은 ‘총은 놓고’야. 지도에서 모은 순서를 떠올려 봐.';order=[];Snd.bad();
           }draw();
         });
       };draw();return;
     }
-    ui.page=0;ui.usedHint=false;ui.returnTo=0;
+    ui.page=0;ui.mapSeen=false;ui.usedHint=false;ui.returnTo=0;
     if (id === 'kr') {
       if (!finalOpen()) { Snd.bad(); toast(` 열쇠 글자 8개가 필요해 · 지금 ${nSolved()}개`); return; }
       ui.room = 'kr'; ui.step = me.fin && me.fin.done ? 9 : 0; ui.wrong = 0; ui.hint = false; ui.fb = null; ui.opts = null; Snd.key();
@@ -396,11 +399,11 @@
     const isK = id === 'kr', c = isK ? W.KOREA : W.cById(id), idx = W.CONFLICTS.findIndex(x => x.id === id);
     let body = '';
     if (ui.step===0) {
-      const pages=Book.files[id],p=ui.page,[art,line]=pages[p];
-      $('#modal').innerHTML=Book.panel(art,line,'j-'+[1,2,0][p],c.name,
+      const pages=Book.files[id],p=ui.page,[art,line,more]=pages[p];
+      $('#modal').innerHTML=Book.panel(art,line+(more?`<details class="more"><summary>${more[0]}</summary><div>${more[1]}</div></details>`:''),'j-'+[1,2,0][p],c.name,
        `<small>${p+1} / ${pages.length}</small>${p?'<button id="prior">이전</button>':''}<button id="toQuiz">${p<pages.length-1?'다음':ui.returnTo?'문제로 돌아가기':'단서 확인하기'}</button>`,
-       `<button id="place">지도 크게</button><button id="xBtn">닫기</button><div class="chart">${W.zoomSVG(c,false)}</div>`);
-      $('#place').onclick=()=>{$('#place').textContent=$('.frame').classList.toggle('geo')?'이야기로':'지도 크게'};
+       `<button id="xBtn">닫기</button><div class="chart ${p?'fresh':''}">${Maps.svg(Maps.story[id][p].map)}</div>`);
+      if(!p&&!ui.mapSeen)Book.intro('p1'+id,c.name,Maps.story[id],()=>{ui.mapSeen=true});
       $('#xBtn').onclick=()=>{closeModal();render()};
       if(p)$('#prior').onclick=()=>{ui.page--;renderRoom()};
       $('#toQuiz').onclick=()=>{Snd.tap();if(p<pages.length-1)ui.page++;else {ui.step=ui.returnTo||1;ui.fb=null;}renderRoom()};return;
@@ -417,7 +420,7 @@
         <button class="btn wide" data-next="${next?next.id:'kr'}">다음 목적지 · ${next?next.short:'한반도'}</button>
         <button class="btn ghost wide" style="margin-top:10px" id="closeBtn">지도로 돌아가기</button></div>`;
     }
-    else if (ui.step === 9 && isK) body = `<div style="text-align:center" class="pop">${Book.j(3)}<h2>탈출 성공!</h2><p class="mono" style="font-size:26px;color:var(--yel);font-weight:900">평화는 함께 만든다</p>
+    else if (ui.step === 9 && isK) body = `<div style="text-align:center" class="pop">${Book.j(3)}<h2>탈출 성공!</h2><p class="mono" style="font-size:26px;color:var(--yel);font-weight:900">총은 놓고 말로 하자</p>
         <p class="sub">내가 쓴 대응: “${esc(me.fin && me.fin.line || '')}”</p></div>${summaryHTML()}<button class="btn wide" id="closeBtn" style="margin-top:14px">지도로 돌아가기</button>`;
     else body = `<img class="cover" src="${Book.img(Book.files[id][0][0])}" alt=""><button id="toFile" class="btn wide">이야기 다시 읽기</button>` + `<p style="margin-top:12px">${c.tags.map(t => `<span class="tag">${t}</span>`).join(' ')} <span class="tag grn">조사 완료</span></p><button class="btn wide" id="closeBtn" style="margin-top:6px">지도로 돌아가기</button>`;
 
@@ -448,7 +451,7 @@
       await save({ solved, cur: '', seen: Date.now() });
     });
     on('#fin', async () => {
-      const line = $('#essay').value.trim(); if (line.length < 5) { toast('한 줄로 조금만 더 써 보자!'); return; }
+      const line = $('#essay').value.trim(); if (line.length < 5) { toast('한 줄로 조금만 더 써 보자!'); return; } if (!nice(line)) return;
       Snd.win(); me.fin = { done: true, line, t: Date.now(), w: ui.wrong }; ui.step = 9; renderRoom(); await save({ fin: me.fin, cur: '' });
     });
   }
@@ -541,11 +544,11 @@
       render();
     });
     const send = $('#send'); if (send) send.onclick = async () => {
-      const why = $('#why').value.trim(); if (why.length < 5) { toast('이유를 한 줄로 써 보자!'); return; }
+      const why = $('#why').value.trim(); if (why.length < 5) { toast('이유를 한 줄로 써 보자!'); return; } if (!nice(why)) return;
       const act = Object.assign({}, me.act || {}); act[c.id] = { a: ui.acts[ui.pick].t, why, trap: ui.trap || 0, t: Date.now() };
       Snd.key(); ui.why = ''; ui.pick = null; await save({ act }); render();
     };
-    const rb = $('#refBtn'); if (rb) rb.onclick = async () => { const v = $('#ref').value.trim(); if (v.length < 5) { toast('조금만 더 써 보자!'); return; } Snd.ding(); await save({ reflect: v }); render(); };
+    const rb = $('#refBtn'); if (rb) rb.onclick = async () => { const v = $('#ref').value.trim(); if (v.length < 5) { toast('조금만 더 써 보자!'); return; } if (!nice(v)) return; Snd.ding(); await save({ reflect: v }); render(); };
   }
 
   /* ═════ 3차시 · AI 외교관을 이겨라 (종이 공예 회의장) ═════ */
@@ -646,7 +649,7 @@
         <textarea id="fin3" rows="3" maxlength="160" placeholder="한두 줄로 내 생각을 써 보자"></textarea><button class="pbtn primary wide" id="fin3Btn" style="margin-top:12px">선생님 화면으로 보내기</button></div>`;
     $('#app').innerHTML = h + '</div>'; bindTop();
     document.querySelectorAll('.dos').forEach(d => d.onclick = () => { Snd.flap(); ui.b = d.dataset.b; ui.bview = null; ui.after = null; ui.sel = null; ui.miss = {}; ui.rw = 0; ui.rwc = []; ui.botMsg = null; render(); window.scrollTo(0, 0); });
-    const fb = $('#fin3Btn'); if (fb) fb.onclick = async () => { const v = $('#fin3').value.trim(); if (v.length < 8) { toast('조금만 더 써 보자!'); return; } Snd.win(); await save({ p3fin: v }); render(); };
+    const fb = $('#fin3Btn'); if (fb) fb.onclick = async () => { const v = $('#fin3').value.trim(); if (v.length < 8) { toast('조금만 더 써 보자!'); return; } if (!nice(v)) return; Snd.win(); await save({ p3fin: v }); render(); };
   }
 
   function stageHTML(B, st, opt) {
@@ -749,7 +752,7 @@
     $('#rb').focus();
     $('#rbX').onclick = () => { close(); };
     $('#rbGo').onclick = async () => {
-      const line = $('#rb').value.trim(); if (line.length < 6) { toast('한 줄만 더 써 보자!'); return; }
+      const line = $('#rb').value.trim(); if (line.length < 6) { toast('한 줄만 더 써 보자!'); return; } if (!nice(line)) return;
       const v = W.norm(line), crit = claim.keys.some(k => v.includes(W.norm(k)));
       const st = p3Of(B.id), r = (st.r || []).concat([{ c: card.id, line, crit, w: ui.rw || 0, wc: ui.rwc || [], t: Date.now() }]), ko = r.length >= B.claims.length;
       close(); ui.after = { idx: round, crit, ko }; ui.sel = null; ui.miss = {}; ui.rw = 0; ui.rwc = []; ui.botMsg = null;
@@ -768,7 +771,7 @@
     if (ph === 'lobby') return viewLobby();
     if (ph === 'p2') return viewP2();
     if (ph === 'p3') return viewP3();
-    if (ph === 'p4') return window.DIPLO.view({ W, store, me, myId, save, topbar, bindTop, toast, Snd, state, SOLO, setBg, app: $('#app'), rerender: render });
+    if (ph === 'p4') return window.DIPLO.view({ W, store, me, myId, save, topbar, bindTop, toast, Snd, state, SOLO, setBg, nice, app: $('#app'), rerender: render });
     if (!me.gate) return viewGate();
     return viewMap();
   }

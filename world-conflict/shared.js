@@ -24,7 +24,7 @@ window.WR = (function () {
   const AS_OF = "2026년 11월";
 
   /* ───────── 열쇠 글자: 8개 방을 풀면 한 글자씩 → 마지막 방 암호 ───────── */
-  const KEYWORD = "평화는함께만든다";
+  const KEYWORD = "총은놓고말로하자";
 
   /* ───────── 0번 방: 국제 사회의 특징 ───────── */
   const FEATURES = [
